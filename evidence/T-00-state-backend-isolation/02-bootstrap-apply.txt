@@ -1,0 +1,4 @@
+Verification time: 2026-12-26 11:18:34Z
+Operator reported applying the plan. Original terminal transcript unavailable.
+Local state lists azurerm_storage_container.detection_state and azurerm_role_assignment.detection_state_writer.
+ARM GET confirmed publicAccess=None and Storage Blob Data Contributor at the exact container ARM ID for the principal recorded in state. Inherited access was not assessed.

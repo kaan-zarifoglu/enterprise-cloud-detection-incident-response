@@ -1,0 +1,23 @@
+// H-05 synthetic source. Set DirectoryTenantId to 11111111-aaaa-aaaa-aaaa-000000000001 and replace SourceRows with this binding.
+let SourceRows =
+    datatable(CreatedDateTime:datetime, TimeGenerated:datetime, AADTenantId:string, Id:string,
+              ServicePrincipalId:string, ResourceIdentity:string, ResultType:string, ResultSignature:string)
+[
+    datetime(2026-12-10T12:00:00Z), datetime(2026-12-10T12:00:01Z), "11111111-aaaa-aaaa-aaaa-000000000001", "base", "p1", "arm", "0", "SUCCESS",
+    datetime(2026-12-10T12:00:00Z), datetime(2026-12-10T12:00:02Z), "11111111-aaaa-aaaa-aaaa-000000000001", "base", "p1", "arm", "0", "SUCCESS",
+    datetime(2026-12-11T12:00:00Z), datetime(2026-12-11T12:00:01Z), "11111111-aaaa-aaaa-aaaa-000000000001", "conflict", "p1", "arm", "0", "SUCCESS",
+    datetime(2026-12-11T12:00:00Z), datetime(2026-12-11T12:00:02Z), "11111111-aaaa-aaaa-aaaa-000000000001", "conflict", "p1", "arm", "700027", "FAILURE",
+    datetime(2026-12-12T12:00:00Z), datetime(2026-12-12T12:00:01Z), "11111111-aaaa-aaaa-aaaa-000000000001", "", "p1", "arm", "0", "SUCCESS",
+    datetime(2026-12-12T13:00:00Z), datetime(2026-12-12T13:00:01Z), "11111111-aaaa-aaaa-aaaa-000000000001", "missing-p", "", "arm", "0", "SUCCESS",
+    datetime(2026-12-23T12:00:00Z), datetime(2026-12-23T12:00:01Z), "11111111-aaaa-aaaa-aaaa-000000000001", "same", "p1", "arm", "0", "SUCCESS",
+    datetime(2026-12-24T12:00:00Z), datetime(2026-12-24T12:00:01Z), "11111111-aaaa-aaaa-aaaa-000000000001", "new", "p1", "graph", "success", "SUCCESS",
+    datetime(2026-12-24T13:00:00Z), datetime(2026-12-24T13:00:01Z), "11111111-aaaa-aaaa-aaaa-000000000001", "fail", "p1", "other", "700027", "FAILURE",
+    datetime(2026-12-24T14:00:00Z), datetime(2026-12-24T14:00:01Z), "11111111-aaaa-aaaa-aaaa-000000000001", "unknown", "p1", "other", "0", "FAILURE",
+    datetime(2026-12-24T15:00:00Z), datetime(2026-12-24T15:00:01Z), "11111111-aaaa-aaaa-aaaa-000000000001", "missing-dest", "p1", "", "0", "SUCCESS",
+    datetime(2026-12-24T16:00:00Z), datetime(2026-12-24T16:00:01Z), "11111111-aaaa-aaaa-aaaa-000000000001", "new-principal", "p2", "arm", "0", "SUCCESS",
+    datetime(2026-12-25T12:00:00Z), datetime(2026-12-25T12:00:01Z), "11111111-aaaa-aaaa-aaaa-000000000002", "other-tenant", "p1", "arm", "0", "SUCCESS",
+    datetime(2026-12-30T00:00:00Z), datetime(2026-12-30T00:00:00Z), "11111111-aaaa-aaaa-aaaa-000000000001", "exclusive-end", "p1", "arm", "0", "SUCCESS"
+]
+| extend AppId = strcat("app-", ServicePrincipalId), ResourceOwnerTenantId = "resource-tenant",
+         ResourceServicePrincipalId = strcat("target-", ResourceIdentity), ResourceDisplayName = ResourceIdentity,
+         IPAddress = "", ClientCredentialType = "clientAssertion", FederatedCredentialId = "";

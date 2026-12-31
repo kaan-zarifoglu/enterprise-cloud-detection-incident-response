@@ -1,0 +1,90 @@
+// H-04: historical Entra group membership and associated administrative events.
+// Run from Security. Render the canonical Entra workspace and directory tenant IDs locally.
+// Rows contain sensitive identifiers. Publish only reviewed aggregates or stable aliases.
+let StartUtc = datetime(2026-12-01T00:00:00Z);
+let EndUtc = datetime(2026-12-30T00:00:00Z);
+let DirectoryTenantId = "__DIRECTORY_TENANT_ID__";
+let GuidPattern = @"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}";
+let DirectOperations = dynamic(["add member to group", "remove member from group"]);
+let ContextOperations = dynamic([
+    "add group", "update group", "delete group", "add owner to group", "remove owner from group",
+    "set group license", "add app role assignment to group", "remove app role assignment from group",
+    "pim policy removed", "offboarded resource from pim",
+    "remove eligible member from role in pim completed (timebound)"
+]);
+let SourceRows = workspace("__ENTRA_WORKSPACE_ID__").AuditLogs;
+let Audit = materialize(
+    SourceRows
+    | where TimeGenerated >= StartUtc and TimeGenerated < EndUtc and AADTenantId =~ DirectoryTenantId
+    | where Category =~ "GroupManagement"
+    | extend Operation = tolower(OperationName), Outcome = tolower(Result), AuditId = tolower(Id),
+             UserActor = tolower(tostring(InitiatedBy.user.id)),
+             ServicePrincipalActor = tolower(tostring(InitiatedBy.app.servicePrincipalId)),
+             AppRegistrationActor = tolower(tostring(InitiatedBy.app.appId))
+    | extend ActorKind = case(isnotempty(UserActor) and (isnotempty(ServicePrincipalActor) or isnotempty(AppRegistrationActor)), "User and app",
+                              isnotempty(UserActor), "User",
+                              isnotempty(ServicePrincipalActor), "Service principal",
+                              isnotempty(AppRegistrationActor), "App registration only", "Unattributed")
+    | project TimeGenerated, Operation, Outcome, AuditId, CorrelationId, UserActor,
+              ServicePrincipalActor, AppRegistrationActor, ActorKind, TargetResources
+);
+let DirectRows = materialize(Audit | where Operation in (DirectOperations));
+let DirectIds = DirectRows | where isnotempty(AuditId) | summarize arg_max(TimeGenerated, *) by AuditId;
+let Membership = materialize(
+    DirectIds
+    | mv-apply Target = iff(coalesce(array_length(TargetResources), 0) > 0, TargetResources, dynamic([{}])) on (
+        extend TargetType = tolower(tostring(Target.type)), TargetId = tolower(tostring(Target.id))
+        | extend Properties = iff(coalesce(array_length(Target.modifiedProperties), 0) > 0, Target.modifiedProperties, dynamic([{}]))
+        | mv-expand Property = Properties
+        | extend IsGroupReference = tolower(tostring(Property.displayName)) == "group.objectid",
+                 NewValue = extract(GuidPattern, 0, tolower(tostring(Property.newValue))),
+                 OldValue = extract(GuidPattern, 0, tolower(tostring(Property.oldValue)))
+        | summarize TypedGroups = make_set_if(TargetId, TargetType == "group" and isnotempty(TargetId)),
+                    MemberTargets = make_set_if(TargetId, TargetType in ("user", "group", "serviceprincipal", "device") and isnotempty(TargetId)),
+                    GroupReferences = make_set_if(iff(Operation == "add member to group", NewValue, OldValue), IsGroupReference),
+                    AlternateReferences = make_set_if(iff(Operation == "add member to group", OldValue, NewValue), IsGroupReference)
+    )
+    | extend References = set_difference(set_union(GroupReferences, AlternateReferences), dynamic([""]))
+    | extend GroupId = case(array_length(References) == 1 and (array_length(TypedGroups) == 0 or set_has_element(TypedGroups, tostring(References[0]))),
+                              tostring(References[0]),
+                            array_length(References) == 0 and array_length(TypedGroups) == 1, tostring(TypedGroups[0]), "")
+    | extend MemberCandidates = set_difference(MemberTargets, pack_array(GroupId))
+    | extend MemberId = iff(isnotempty(GroupId) and array_length(MemberCandidates) == 1, tostring(MemberCandidates[0]), ""),
+             Resolution = case(isempty(GroupId), "Missing or ambiguous target group",
+                               array_length(MemberCandidates) != 1, "Missing or ambiguous target member", "Resolved")
+    | extend Section = "Membership"
+    | project Section, TimeGenerated, Operation, Outcome, AuditId, CorrelationId, GroupId, MemberId,
+              Resolution, ActorKind, UserActor, ServicePrincipalActor, AppRegistrationActor
+);
+let TouchedGroups = Membership | where isnotempty(GroupId) | distinct GroupId;
+let MembershipCorrelations = Membership | where isnotempty(CorrelationId) | distinct CorrelationId;
+let Context =
+    Audit
+    | where Operation in (ContextOperations) and isnotempty(AuditId)
+    | summarize arg_max(TimeGenerated, *) by AuditId
+    | mv-apply Target = iff(coalesce(array_length(TargetResources), 0) > 0, TargetResources, dynamic([{}])) on (
+        extend TargetId = tolower(tostring(Target.id)), TargetType = tolower(tostring(Target.type))
+        | extend Properties = iff(coalesce(array_length(Target.modifiedProperties), 0) > 0, Target.modifiedProperties, dynamic([{}]))
+        | mv-expand Property = Properties
+        | extend RefKind = tolower(tostring(Property.displayName))
+        | extend NewReference = extract(GuidPattern, 0, tolower(tostring(Property.newValue))),
+                 OldReference = extract(GuidPattern, 0, tolower(tostring(Property.oldValue)))
+        | summarize TypedGroups = make_set_if(TargetId, TargetType == "group" and isnotempty(TargetId)),
+                    NewReferences = make_set_if(NewReference, RefKind == "group.objectid"),
+                    OldReferences = make_set_if(OldReference, RefKind == "group.objectid"),
+                    TargetReferences = make_set_if(TargetId, isnotempty(TargetId)),
+                    PIMOrigins = make_set_if(coalesce(NewReference, OldReference), RefKind == "originid" and (isnotempty(NewReference) or isnotempty(OldReference)))
+    )
+    | extend Groups = set_difference(set_union(TypedGroups, NewReferences, OldReferences), dynamic([""]))
+    | extend Links = set_intersect(set_union(Groups, TargetReferences, PIMOrigins), toscalar(TouchedGroups | summarize make_set(GroupId)))
+    | extend SameCorrelation = CorrelationId in (MembershipCorrelations)
+    | where array_length(Links) > 0 or SameCorrelation or Operation contains "pim"
+    | extend Section = "Context", GroupId = iff(array_length(Groups) == 1, tostring(Groups[0]), ""),
+             ContextType = case(Operation contains "pim", "PIM workflow", SameCorrelation, "Shared audit correlation", "Shared group ID")
+    | project Section, TimeGenerated, Operation, Outcome, AuditId, CorrelationId, GroupId,
+              ActorKind, UserActor, ServicePrincipalActor, AppRegistrationActor, Links, Groups, TargetReferences, PIMOrigins, ContextType;
+let Quality = DirectRows
+    | summarize InputRows=count(), MissingAuditIds=countif(isempty(AuditId)) by Operation, Outcome
+    | extend Section = "SourceCounts";
+union Membership, Context, Quality
+| order by Section asc, TimeGenerated asc, Operation asc

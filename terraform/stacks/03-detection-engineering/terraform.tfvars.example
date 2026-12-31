@@ -1,0 +1,2 @@
+tenant_id                = "REPLACE_TENANT_GUID"
+security_subscription_id = "REPLACE_SECURITY_SUBSCRIPTION_GUID"

@@ -1,0 +1,11 @@
+Source: operator-supplied PowerShell transcript of the status change and ARM readback.
+Sign-in output, device code and identifiers were omitted.
+
+UTC: 2026-12-27 16:37:13Z
+Pilot: ZT Pilot Employee 01
+Workspace: law-alz-security-weu
+Test incident: T-10 SOC Responder RBAC Test 20261227-163150
+Status before: New
+Status after: Active
+
+Independent ARM readback at 2026-12-27 16:37:56 UTC confirmed the matching incident was Active.

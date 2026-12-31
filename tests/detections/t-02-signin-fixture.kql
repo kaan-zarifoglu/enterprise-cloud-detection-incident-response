@@ -1,0 +1,21 @@
+// Replace the SigninLogs source expression with this parenthesized fixture.
+// Window: [2026-01-15T10:00:00Z, 2026-01-15T10:30:00Z).
+// Tenant: 10000000-0000-0000-0000-000000000001
+// Pilot: 20000000-0000-0000-0000-000000000001
+// Expected event IDs: positive-at-start, positive-in-window.
+(datatable(TimeGenerated:datetime, Id:string, AADTenantId:string, UserId:string,
+           IsInteractive:bool, ResultType:string, UserPrincipalName:string, IPAddress:string)
+[
+    datetime(2026-01-15T10:00:00Z), "positive-at-start", "10000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000001", true, "0", "pilot@example.test", "192.0.2.10",
+    datetime(2026-01-15T10:15:00Z), "positive-in-window", "10000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000001", true, "0", "pilot@example.test", "192.0.2.10",
+    datetime(2026-01-15T10:16:00Z), "failed-signin", "10000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000001", true, "50126", "pilot@example.test", "192.0.2.10",
+    datetime(2026-01-15T10:17:00Z), "wrong-pilot", "10000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000002", true, "0", "other@example.test", "192.0.2.20",
+    datetime(2026-01-15T10:18:00Z), "wrong-tenant", "10000000-0000-0000-0000-000000000002", "20000000-0000-0000-0000-000000000001", true, "0", "pilot@example.test", "192.0.2.10",
+    datetime(2026-01-15T10:19:00Z), "non-interactive", "10000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000001", false, "0", "pilot@example.test", "192.0.2.10",
+    datetime(2026-01-15T10:20:00Z), "missing-result", "10000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000001", true, "", "pilot@example.test", "192.0.2.10",
+    datetime(2026-01-15T10:21:00Z), "mixed-outcome", "10000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000001", true, "50126", "pilot@example.test", "192.0.2.10",
+    datetime(2026-01-15T10:22:00Z), "mixed-outcome", "10000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000001", true, "0", "pilot@example.test", "192.0.2.10",
+    datetime(2026-01-15T10:23:00Z), "", "10000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000001", true, "0", "pilot@example.test", "192.0.2.10",
+    datetime(2026-01-15T09:59:59Z), "before-start", "10000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000001", true, "0", "pilot@example.test", "192.0.2.10",
+    datetime(2026-01-15T10:30:00Z), "at-exclusive-end", "10000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000001", true, "0", "pilot@example.test", "192.0.2.10"
+])

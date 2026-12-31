@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TF_IN_AUTOMATION: 'true'
+  TF_INPUT: 'false'
+
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.14.5'
+          terraform_wrapper: false
+      - run: pwsh -NoProfile -File scripts/Test-Foundation.ps1
+      - run: pwsh -NoProfile -File tests/detections/Test-T05OfflineContract.ps1
+      - run: pwsh -NoProfile -File tests/detections/Simulate-T05Response.ps1
+      - run: pwsh -NoProfile -File tests/automation/Simulate-SoarNotification.ps1
+      - run: pwsh -NoProfile -File tests/automation/Test-SoarTemplates.ps1
+      - run: python3 -m unittest discover -s tests/automation -p "test_notification*.py"
+      - run: terraform fmt -check -recursive terraform
+
+  terraform-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        directory:
+          - terraform/00-bootstrap
+          - terraform/stacks/01-monitoring-foundation
+          - terraform/stacks/02-log-onboarding
+          - terraform/stacks/03-detection-engineering
+          - terraform/stacks/03-t05-entra-proxy
+          - terraform/stacks/03-t05-private-client
+          - terraform/stacks/04-soar-automation
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.14.5'
+          terraform_wrapper: false
+      - name: Render the T-05 query with synthetic inputs
+        if: matrix.directory == 'terraform/stacks/03-detection-engineering'
+        shell: pwsh
+        run: |
+          $id = '00000000-0000-4000-8000-000000000001'
+          $inputs = @{
+              EntraWorkspaceId   = $id
+              DirectoryTenantId  = $id
+              PilotObjectId      = $id
+              LabVaultResourceId = "/subscriptions/$id/resourceGroups/fixture/providers/Microsoft.KeyVault/vaults/fixture"
+              LabSecretName      = 'dummy'
+          }
+          $target = 'terraform/stacks/03-detection-engineering/.terraform'
+          New-Item -ItemType Directory -Force $target | Out-Null
+          ./detections/correlation/Render-T05.ps1 @inputs -Scheduled | Set-Content -LiteralPath "$target/t05-scheduled.kql" -NoNewline
+      - run: terraform init -backend=false -input=false -lockfile=readonly
+        working-directory: ${{ matrix.directory }}
+      - run: terraform validate -no-color
+        working-directory: ${{ matrix.directory }}

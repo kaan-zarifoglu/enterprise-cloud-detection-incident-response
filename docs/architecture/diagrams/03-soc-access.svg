@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 980" width="1600" height="980" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="03 | SOC access and least privilege">
+<defs><marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0B6BC7"/></marker><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1A7F37"/></marker><marker id="red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C62828"/></marker><marker id="grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6B7280"/></marker><marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#B26A00"/></marker></defs>
+<rect width="1600" height="980" fill="#fff"/><rect x="40" y="32" width="1520" height="92" rx="6" fill="#0F2747"/>
+<text x="800" y="74" font-size="30" fill="#fff" font-weight="700" text-anchor="middle">03 | SOC access and least privilege</text>
+<text x="800" y="106" font-size="18" fill="#fff" font-weight="400" text-anchor="middle">Entra groups receive scoped roles. Conditions limit data access to named tables.</text>
+<rect x="40" y="150" width="400" height="690" rx="8" fill="#FAFBFD" stroke="#0B6BC7" stroke-width="1.5"/>
+<text x="56" y="177" font-size="17" fill="#0B6BC7" font-weight="700" text-anchor="start">Entra ID</text>
+<rect x="60" y="200" width="360" height="130" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="240.0" y="250.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">SOC Sentinel Readers</text>
+<text x="240.0" y="271.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">sg-azure-soc-sentinel-readers</text>
+<text x="240.0" y="292.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">One pilot member</text>
+<rect x="60" y="640" width="360" height="130" rx="6" fill="#F3F4F6" stroke="#6B7280" stroke-width="2"/>
+<text x="240.0" y="690.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">SOC Sentinel Responders</text>
+<text x="240.0" y="711.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">sg-azure-soc-sentinel-responders</text>
+<text x="240.0" y="732.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Empty after the approved test</text>
+<rect x="620" y="150" width="440" height="690" rx="8" fill="#FAFBFD" stroke="#0B6BC7" stroke-width="1.5"/>
+<text x="636" y="177" font-size="17" fill="#0B6BC7" font-weight="700" text-anchor="start">Role assignment</text>
+<rect x="640" y="200" width="400" height="110" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="840.0" y="250.5" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Microsoft Sentinel Reader</text>
+<text x="840.0" y="271.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Workspace and SecurityInsights solution</text>
+<rect x="640" y="340" width="400" height="110" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="840.0" y="390.5" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Custom AzureActivity Reader</text>
+<text x="840.0" y="411.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Condition: AzureActivity only</text>
+<rect x="640" y="480" width="400" height="110" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="840.0" y="530.5" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Log Analytics Data Reader</text>
+<text x="840.0" y="551.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Condition: SigninLogs and AuditLogs only</text>
+<rect x="640" y="650" width="400" height="110" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="840.0" y="700.5" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Microsoft Sentinel Responder</text>
+<text x="840.0" y="721.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Workspace and SecurityInsights solution</text>
+<rect x="1200" y="150" width="360" height="690" rx="8" fill="#FAFBFD" stroke="#0B6BC7" stroke-width="1.5"/>
+<text x="1216" y="177" font-size="17" fill="#0B6BC7" font-weight="700" text-anchor="start">Scope</text>
+<rect x="1220" y="200" width="320" height="110" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="1380.0" y="250.5" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Security workspace</text>
+<text x="1380.0" y="271.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Incidents and logs</text>
+<polyline points="1040,255 1220,255" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<rect x="1220" y="340" width="320" height="110" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="1380.0" y="390.5" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Management workspace</text>
+<text x="1380.0" y="411.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Activity across four subscriptions</text>
+<polyline points="1040,395 1220,395" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<rect x="1220" y="480" width="320" height="110" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="1380.0" y="530.5" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Entra workspace</text>
+<text x="1380.0" y="551.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Sign-in and audit logs</text>
+<polyline points="1040,535 1220,535" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<rect x="1220" y="650" width="320" height="110" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="1380.0" y="700.5" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Security workspace</text>
+<text x="1380.0" y="721.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Incident status changes</text>
+<polyline points="1040,705 1220,705" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<polyline points="420,255 640,255" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<polyline points="420,285 530,285 530,395 640,395" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<polyline points="530,395 530,535 640,535" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<polyline points="420,705 640,705" fill="none" stroke="#6B7280" stroke-width="2.2" marker-end="url(#grey)" stroke-dasharray="8 5"/>
+<text x="840" y="625" font-size="15" fill="#C62828" font-weight="700" text-anchor="middle">Other tables in both workspaces: outside the condition</text>
+<text x="840" y="800" font-size="15" fill="#C62828" font-weight="700" text-anchor="middle">No analytics rule or role assignment writes</text>
+<rect x="60" y="870" width="20" height="14" rx="3" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="90" y="882" font-size="14" fill="#111827" font-weight="400" text-anchor="start">Deployed assignment</text>
+<rect x="254.4" y="870" width="20" height="14" rx="3" fill="#F3F4F6" stroke="#6B7280" stroke-width="2"/>
+<text x="284.4" y="882" font-size="14" fill="#111827" font-weight="400" text-anchor="start">Assignment without members</text>
+<rect x="502.0" y="870" width="20" height="14" rx="3" fill="#FDECEC" stroke="#C62828" stroke-width="2"/>
+<text x="532.0" y="882" font-size="14" fill="#111827" font-weight="400" text-anchor="start">Access outside the grant</text>
+<rect x="40" y="904" width="1520" height="50" rx="6" fill="#EEF2F6" stroke="#C5CDD8"/>
+<text x="800" y="935" font-size="15" fill="#111827" font-weight="400" text-anchor="middle">Evidence: T-01, T-09, T-10 and T-20. Terraform: stacks 01-monitoring-foundation and 02-log-onboarding.</text>
+</svg>

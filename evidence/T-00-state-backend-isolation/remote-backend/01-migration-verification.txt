@@ -1,0 +1,12 @@
+Verified UTC: 2026-12-26 11:27:42Z
+Target: tfstate-detection / 00-bootstrap/terraform.tfstate
+The target key was confirmed absent before migration.
+Terraform init -migrate-state completed successfully and configured the azurerm backend.
+Azure CLI with Entra authentication confirmed the blob exists.
+Terraform state pull read the remote state. Its lineage matched the protected local backup.
+Terraform state list returned both managed addresses and both data sources:
+  azurerm_role_assignment.detection_state_writer
+  azurerm_storage_container.detection_state
+  data.azurerm_client_config.current
+  data.azurerm_resources.state
+Terraform plan -input=false -detailed-exitcode -no-color returned exit code 0 (no changes).

@@ -1,0 +1,8 @@
+Entra latency, verified operator Log Analytics API output from 2026-12-27.
+Query context: Security workspace.
+Event interval: 2026-12-20 17:37:42 UTC inclusive to 2026-12-27 17:37:42 UTC exclusive.
+The table contains the actual aggregated API return. No partial error was reported.
+
+LogSource  Events  Measured  Missing  Negative  P50Sec  P95Sec  MaxSec
+AuditLogs     924       924        0         0   354.2   593.8   764.8
+SigninLogs    192       192        0         0    94.8   148.7   240.5

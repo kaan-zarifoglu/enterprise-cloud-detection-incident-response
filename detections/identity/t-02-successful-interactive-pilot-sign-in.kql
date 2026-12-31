@@ -1,0 +1,23 @@
+// Replace the placeholders in a local copy with the approved lab inputs.
+let StartUtc = datetime(__START_UTC__);
+let EndUtc = datetime(__END_UTC__);
+let PilotObjectId = "__PILOT_OBJECT_ID__";
+let DirectoryTenantId = "__DIRECTORY_TENANT_ID__";
+let PilotSignIns =
+    workspace("__ENTRA_WORKSPACE_ID__").SigninLogs
+    | where TimeGenerated >= StartUtc and TimeGenerated < EndUtc
+    | where AADTenantId =~ DirectoryTenantId and UserId =~ PilotObjectId
+    | where IsInteractive == true and isnotempty(Id);
+let FailedSignInIds =
+    PilotSignIns
+    | where isnotempty(ResultType) and ResultType != "0"
+    | distinct Id;
+PilotSignIns
+| where ResultType == "0"
+| join kind=leftanti (FailedSignInIds) on Id
+| project TimeGenerated,
+          SignInEventId = Id,
+          EntraTenantId = AADTenantId,
+          EntraObjectId = UserId,
+          UserPrincipalName,
+          IPAddress

@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Boot-time diagnostic for the private T-21 Key Vault lab path."""
+import datetime
+import http.client
+import json
+import socket
+import ssl
+import time
+import urllib.parse
+import urllib.request
+
+VAULT_HOST = ${jsonencode(vault_host)}
+ENDPOINT_IP = ${jsonencode(endpoint_ip)}
+SECRET_NAME = ${jsonencode(secret_name)}
+READER_CLIENT_ID = ${jsonencode(reader_client_id)}
+DENIED_CLIENT_ID = ${jsonencode(denied_client_id)}
+TLS_CONTEXT = ssl.create_default_context()
+IMDS = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def log(message):
+    stamp = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    line = f"CDIR_KV_PROBE {stamp} {message}"
+    print(line, flush=True)
+    try:
+        # Keep the evidence available via managed boot diagnostics without remote shell access.
+        with open("/dev/ttyS0", "w", encoding="utf-8") as console:
+            print(line, file=console, flush=True)
+    except OSError:
+        pass
+
+
+def private_https_ready():
+    records = socket.getaddrinfo(VAULT_HOST, 443, socket.AF_INET, socket.SOCK_STREAM)
+    if {record[4][0] for record in records} != {ENDPOINT_IP}:
+        raise ValueError("Unexpected DNS result")
+    with socket.create_connection((ENDPOINT_IP, 443), timeout=5) as stream:
+        with TLS_CONTEXT.wrap_socket(stream, server_hostname=VAULT_HOST):
+            pass
+
+
+def get_token(client_id):
+    parameters = urllib.parse.urlencode({
+        "api-version": "2018-02-01",
+        "resource": "https://vault.azure.net",
+        "client_id": client_id,
+    })
+    request = urllib.request.Request(
+        "http://169.254.169.254/metadata/identity/oauth2/token?" + parameters,
+        headers={"Metadata": "true"},
+    )
+    with IMDS.open(request, timeout=5) as response:
+        return json.load(response)["access_token"]
+
+
+def get_secret_status(client_id):
+    connection = http.client.HTTPSConnection(VAULT_HOST, timeout=7, context=TLS_CONTEXT)
+    try:
+        connection.request(
+            "GET",
+            "/secrets/" + SECRET_NAME + "?api-version=2025-07-01",
+            headers={"Authorization": "Bearer " + get_token(client_id)},
+        )
+        with connection.getresponse() as response:
+            if response.status != 403:
+                # Close without reading the response body, which may contain the dummy value.
+                return response.status, "None"
+            try:
+                error = json.loads(response.read(16384))["error"]
+                reason = (error.get("innererror") or error.get("innerError") or {}).get("code")
+            except (ValueError, KeyError, TypeError, AttributeError):
+                reason = None
+            if reason not in {"ForbiddenByRbac", "ForbiddenByConnection", "ForbiddenByFirewall"}:
+                reason = "Unclassified"
+            return response.status, reason
+    finally:
+        connection.close()
+
+
+def main():
+    network_deadline = time.monotonic() + 120
+    while True:
+        try:
+            private_https_ready()
+            log("dns_endpoint_match=true https_tls_verified=true")
+            break
+        except (OSError, ValueError):
+            if time.monotonic() >= network_deadline:
+                log("result=private_dns_or_https_failed")
+                return 1
+            time.sleep(10)
+
+    deadline = time.monotonic() + 600
+    last = None
+    while True:
+        try:
+            reader = get_secret_status(READER_CLIENT_ID)
+            denied = get_secret_status(DENIED_CLIENT_ID)
+            observation = (
+                f"reader_http={reader[0]} reader_reason={reader[1]} "
+                f"denied_http={denied[0]} denied_reason={denied[1]}"
+            )
+            if observation != last:
+                log(observation)
+                last = observation
+            if reader[0] == 200 and denied == (403, "ForbiddenByRbac"):
+                log("result=pass")
+                return 0
+        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
+            if last != "request_failed":
+                log("status=identity_token_or_https_request_failed")
+                last = "request_failed"
+        if time.monotonic() >= deadline:
+            log("result=expected_rbac_outcomes_not_observed")
+            return 1
+        time.sleep(15)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

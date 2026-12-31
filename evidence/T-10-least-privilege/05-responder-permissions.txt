@@ -1,0 +1,10 @@
+Source: operator-supplied PowerShell transcript of a read-only ARM permissions query.
+Sign-in output, device code and identifiers were omitted.
+
+UTC: 2026-12-27 16:36:16Z
+Pilot: ZT Pilot Employee 01
+Workspace: law-alz-security-weu
+Microsoft.SecurityInsights/incidents/write granted: True
+Microsoft.SecurityInsights/alertRules/write granted: False
+Microsoft.Authorization/roleAssignments/write granted: False
+Microsoft.SecurityInsights/automationRules/write granted: True

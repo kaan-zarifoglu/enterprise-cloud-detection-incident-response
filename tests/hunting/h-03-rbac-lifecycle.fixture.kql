@@ -1,0 +1,36 @@
+// H-03 synthetic source. In a local copy of the hunt query, replace the SourceRows binding with this block.
+// Expected: 18 input rows, six successful grants, three attributed grants, one linked delete and two unmatched deletes.
+let FixtureGuid = (prefix:string, n:int) { strcat(prefix, "-aaaa-aaaa-aaaa-", substring(strcat("000000000000", tostring(n)), strlen(tostring(n)), 12)) };
+let SourceRows =
+    datatable(TimeGenerated:datetime, Source:string, Op:string, ActivityStatusValue:string, Assignment:int, Tenant:int, Grantor:int, CorrelationId:string, EventDataId:string, Grantee:int, Role:int)
+[
+    datetime(2026-12-20T00:01:00Z), "Management", "write", "Start", 1, 1, 1, "a", "a-start", 2, 3,
+    datetime(2026-12-20T00:02:00Z), "Management", "write", "Success", 1, 1, 1, "a", "a-complete", 0, 0,
+    datetime(2026-12-20T00:02:00Z), "Security", "write", "Success", 1, 1, 1, "a", "a-complete", 0, 0,
+    datetime(2026-12-20T00:03:00Z), "Management", "delete", "Success", 1, 2, 1, "wrong-tenant", "unmatched-tenant", 0, 0,
+    datetime(2026-12-20T00:04:00Z), "Management", "delete", "Success", 1, 1, 3, "a-delete", "a-delete", 0, 0,
+    datetime(2026-12-20T00:05:00Z), "Management", "write", "Start", 1, 1, 3, "a-return", "return-start", 4, 3,
+    datetime(2026-12-20T00:06:00Z), "Management", "write", "Success", 1, 1, 3, "a-return", "return-complete", 0, 0,
+    datetime(2026-12-20T00:07:00Z), "Management", "write", "Start", 2, 1, 1, "b", "b-start", 2, 3,
+    datetime(2026-12-20T00:08:00Z), "Management", "write", "Failure", 2, 1, 1, "b", "b-fail", 0, 0,
+    datetime(2026-12-20T00:09:00Z), "Management", "write", "Start", 3, 1, 1, "c", "c-start", 2, 3,
+    datetime(2026-12-20T00:10:00Z), "Management", "write", "Success", 3, 1, 3, "c", "c-complete", 0, 0,
+    datetime(2026-12-20T00:11:00Z), "Management", "write", "Start", 4, 1, 1, "d", "d-start-one", 2, 3,
+    datetime(2026-12-20T00:12:00Z), "Management", "write", "Start", 4, 1, 1, "d", "d-start-two", 4, 3,
+    datetime(2026-12-20T00:13:00Z), "Management", "write", "Success", 4, 1, 1, "d", "d-complete", 0, 0,
+    datetime(2026-12-20T00:14:00Z), "Management", "delete", "Success", 5, 1, 1, "e-delete", "e-delete", 0, 0,
+    datetime(2026-12-20T00:15:00Z), "Management", "write", "Start", 5, 1, 1, "e", "e-start", 2, 3,
+    datetime(2026-12-20T00:16:00Z), "Management", "write", "Success", 5, 1, 1, "e", "e-complete", 0, 0,
+    datetime(2026-12-20T00:17:00Z), "Management", "write", "Success", 6, 1, 1, "e", "f-complete", 0, 0
+]
+| extend Scope="/subscriptions/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+         OperationNameValue=strcat("microsoft.authorization/roleassignments/", Op),
+         ResourceId="",
+         Claims_d=bag_pack("http://schemas.microsoft.com/identity/claims/tenantid", FixtureGuid("11111111", Tenant),
+                          "http://schemas.microsoft.com/identity/claims/objectidentifier", FixtureGuid("22222222", Grantor))
+| extend _ResourceId=strcat(Scope, "/providers/microsoft.authorization/roleassignments/", FixtureGuid("33333333", Assignment)),
+         Authorization_d=bag_pack("scope", Scope),
+         Properties_d=bag_pack("requestbody", iff(Grantee == 0, dynamic(null),
+                   bag_pack("Properties", bag_pack("PrincipalId",FixtureGuid("22222222",Grantee),"PrincipalType","User",
+                            "RoleDefinitionId",strcat(Scope,"/providers/microsoft.authorization/roledefinitions/",FixtureGuid("44444444",Role)),
+                            "Scope",Scope))));

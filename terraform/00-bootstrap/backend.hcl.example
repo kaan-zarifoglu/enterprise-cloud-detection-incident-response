@@ -1,0 +1,4 @@
+storage_account_name = "replacewithstateaccount"
+container_name       = "tfstate-detection"
+key                  = "00-bootstrap/terraform.tfstate"
+use_azuread_auth     = true

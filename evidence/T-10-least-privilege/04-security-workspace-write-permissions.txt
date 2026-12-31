@@ -1,0 +1,8 @@
+Source: operator-supplied PowerShell screenshot of a read-only ARM permissions query.
+The lines below are transcribed from the result. The original shows the pilot sign-in name and is retained privately.
+
+UTC: 2026-12-27 11:53:15Z
+Pilot: ZT Pilot Employee 01
+Workspace: law-alz-security-weu
+Microsoft.SecurityInsights/incidents/write granted: False
+Microsoft.Authorization/roleAssignments/write granted: False

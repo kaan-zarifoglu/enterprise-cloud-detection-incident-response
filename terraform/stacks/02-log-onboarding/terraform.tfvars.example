@@ -1,0 +1,6 @@
+tenant_id = "REPLACE_TENANT"
+subscription_id = "REPLACE_SUBSCRIPTION"
+security_subscription_id = "REPLACE_SECURITY_SUBSCRIPTION"
+soc_reader_group_object_id = "REPLACE_SOC_READER_GROUP_OBJECT_ID"
+corp_subscription_id = "REPLACE_CORP_SUBSCRIPTION"
+entra_workspace_resource_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-example/providers/Microsoft.OperationalInsights/workspaces/law-example-entra"

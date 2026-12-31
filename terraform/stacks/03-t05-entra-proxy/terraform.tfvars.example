@@ -1,0 +1,6 @@
+tenant_id                    = "REPLACE_WITH_TENANT_GUID"
+connectivity_subscription_id = "REPLACE_WITH_CONNECTIVITY_SUBSCRIPTION_GUID"
+corp_subscription_id         = "REPLACE_WITH_CORP_SUBSCRIPTION_GUID"
+proxy_ssh_public_key          = "ssh-rsa REPLACE_WITH_CLIENT_PUBLIC_KEY"
+
+# approval_reference = "REPLACE_WITH_PROXY_NETWORK_APPROVAL"

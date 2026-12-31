@@ -1,0 +1,6 @@
+Sanitized managed boot diagnostic output, reviewed 2026-12-28.
+VM: vm-cdir-kv-probe-weu, Corp workload subnet.
+
+CDIR_KV_PROBE 2026-12-28T07:32:21+00:00 dns_endpoint_match=true https_tls_verified=true
+CDIR_KV_PROBE 2026-12-28T07:32:22+00:00 reader_http=200 reader_reason=None denied_http=403 denied_reason=ForbiddenByRbac
+CDIR_KV_PROBE 2026-12-28T07:32:22+00:00 result=pass

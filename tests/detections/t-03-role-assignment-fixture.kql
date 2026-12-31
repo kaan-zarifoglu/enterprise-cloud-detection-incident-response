@@ -1,0 +1,40 @@
+// Replace the AzureActivity source expression with this parenthesized fixture.
+// Window: [2026-01-15T10:00:00Z, 2026-01-15T10:30:00Z).
+// Vault: /subscriptions/10000000-0000-0000-0000-000000000001/resourceGroups/test-rg/providers/Microsoft.KeyVault/vaults/test-vault
+// Expected CorrelationId values: vault-grant, secret-grant.
+(datatable(TimeGenerated:datetime, CorrelationId:string, AssignmentSuffix:string, ScopeSuffix:string,
+           ActivityStatusValue:string, ActorSuffix:string, RecipientSuffix:string)
+[
+    datetime(2026-01-15T10:01:00Z), "vault-grant", "01", "", "Start", "01", "02",
+    datetime(2026-01-15T10:01:02Z), "vault-grant", "01", "", "Success", "01", "",
+    datetime(2026-01-15T10:01:03Z), "vault-grant", "01", "", "Success", "01", "",
+    datetime(2026-01-15T10:02:00Z), "secret-grant", "02", "/secrets/dummy", "Start", "01", "03",
+    datetime(2026-01-15T10:02:02Z), "secret-grant", "02", "/secrets/dummy", "Success", "01", "",
+    datetime(2026-01-15T10:03:00Z), "failed-write", "03", "/secrets/dummy", "Start", "01", "03",
+    datetime(2026-01-15T10:03:02Z), "failed-write", "03", "/secrets/dummy", "Failure", "01", "",
+    datetime(2026-01-15T10:04:00Z), "wrong-vault", "04", "-different/secrets/dummy", "Start", "01", "03",
+    datetime(2026-01-15T10:04:02Z), "wrong-vault", "04", "-different/secrets/dummy", "Success", "01", "",
+    datetime(2026-01-15T10:05:00Z), "missing-recipient", "05", "", "Start", "01", "",
+    datetime(2026-01-15T10:05:02Z), "missing-recipient", "05", "", "Success", "01", "",
+    datetime(2026-01-15T10:06:00Z), "different-actor", "06", "", "Start", "01", "03",
+    datetime(2026-01-15T10:06:02Z), "different-actor", "06", "", "Success", "04", "",
+    datetime(2026-01-15T10:07:00Z), "conflicting-recipients", "07", "", "Start", "01", "02",
+    datetime(2026-01-15T10:07:01Z), "conflicting-recipients", "07", "", "Start", "01", "03",
+    datetime(2026-01-15T10:07:02Z), "conflicting-recipients", "07", "", "Success", "01", "",
+    datetime(2026-01-15T10:08:00Z), "reverse-order", "08", "", "Success", "01", "",
+    datetime(2026-01-15T10:08:02Z), "reverse-order", "08", "", "Start", "01", "03",
+    datetime(2026-01-15T10:29:59Z), "exclusive-end", "09", "", "Start", "01", "03",
+    datetime(2026-01-15T10:30:00Z), "exclusive-end", "09", "", "Success", "01", ""
+]
+| extend OperationNameValue = "Microsoft.Authorization/roleAssignments/write",
+         EventDataId = strcat(CorrelationId, "-", tostring(TimeGenerated)),
+         _ResourceId = strcat("/subscriptions/10000000-0000-0000-0000-000000000001/resourceGroups/test-rg/providers/Microsoft.KeyVault/vaults/test-vault",
+                              ScopeSuffix, "/providers/Microsoft.Authorization/roleAssignments/40000000-0000-0000-0000-0000000000", AssignmentSuffix)
+| extend Authorization_d = bag_pack("scope", _ResourceId),
+         Claims_d = bag_pack("http://schemas.microsoft.com/identity/claims/objectidentifier", strcat("20000000-0000-0000-0000-0000000000", ActorSuffix),
+                             "http://schemas.microsoft.com/identity/claims/tenantid", "30000000-0000-0000-0000-000000000001"),
+         Properties_d = bag_pack("requestbody", iff(ActivityStatusValue == "Start", tostring(bag_pack("properties", bag_pack(
+             "principalId", iff(isempty(RecipientSuffix), "", strcat("20000000-0000-0000-0000-0000000000", RecipientSuffix)),
+             "principalType", "User",
+             "roleDefinitionId", "/providers/Microsoft.Authorization/roleDefinitions/50000000-0000-0000-0000-000000000001"))), ""))
+)

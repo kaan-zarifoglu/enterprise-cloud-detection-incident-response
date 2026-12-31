@@ -1,0 +1,25 @@
+{
+  "displayName": "CDIR SOAR notification adapter",
+  "signInAudience": "AzureADMyOrg",
+  "api": {
+    "requestedAccessTokenVersion": 2
+  },
+  "optionalClaims": {
+    "accessToken": [
+      {
+        "name": "idtyp",
+        "essential": true
+      }
+    ]
+  },
+  "appRoles": [
+    {
+      "allowedMemberTypes": ["Application"],
+      "description": "Submit a T-05 notification to the SOAR adapter.",
+      "displayName": "Submit SOAR notification",
+      "id": "30c7db1a-2336-4e31-bdf9-2f4d0ab9e728",
+      "isEnabled": true,
+      "value": "Notifications.Submit"
+    }
+  ]
+}

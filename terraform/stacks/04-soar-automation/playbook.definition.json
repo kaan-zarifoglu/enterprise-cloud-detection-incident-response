@@ -1,0 +1,230 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "$connections": {
+      "type": "Object"
+    },
+    "securityWorkspaceId": {
+      "type": "String"
+    },
+    "analyticsRuleId": {
+      "type": "String"
+    },
+    "notificationAdapterUri": {
+      "type": "String"
+    },
+    "notificationAdapterAudience": {
+      "type": "String"
+    }
+  },
+  "triggers": {
+    "Microsoft_Sentinel_incident": {
+      "type": "ApiConnectionWebhook",
+      "inputs": {
+        "host": {
+          "connection": {
+            "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+          }
+        },
+        "body": {
+          "callback_url": "@{listCallbackUrl()}"
+        },
+        "path": "/incident-creation"
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    }
+  },
+  "actions": {
+    "Parse_incident": {
+      "type": "ParseJson",
+      "inputs": {
+        "content": "@triggerBody()?['object']",
+        "schema": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "properties"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "properties": {
+              "type": "object",
+              "required": [
+                "incidentNumber",
+                "severity",
+                "createdTimeUtc",
+                "relatedAnalyticRuleIds"
+              ],
+              "properties": {
+                "incidentNumber": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "Informational",
+                    "Low",
+                    "Medium",
+                    "High"
+                  ]
+                },
+                "createdTimeUtc": {
+                  "type": "string",
+                  "minLength": 1,
+                  "format": "date-time"
+                },
+                "relatedAnalyticRuleIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "runAfter": {},
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs"
+          ]
+        }
+      }
+    },
+    "Match_T05_rule": {
+      "type": "Query",
+      "inputs": {
+        "from": "@body('Parse_incident')['properties']['relatedAnalyticRuleIds']",
+        "where": "@equals(toLower(item()), toLower(parameters('analyticsRuleId')))"
+      },
+      "runAfter": {
+        "Parse_incident": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Check_incident_scope": {
+      "type": "If",
+      "expression": "@and(equals(toLower(body('Parse_incident')['id']), toLower(concat(parameters('securityWorkspaceId'), '/providers/Microsoft.SecurityInsights/incidents/', body('Parse_incident')['name']))), not(equals(body('Parse_incident')['name'], '00000000-0000-0000-0000-000000000000')), not(empty(body('Match_T05_rule'))))",
+      "runAfter": {
+        "Match_T05_rule": [
+          "Succeeded"
+        ]
+      },
+      "actions": {
+        "Call_notification_adapter": {
+          "type": "Http",
+          "operationOptions": "DisableAsyncPattern",
+          "inputs": {
+            "method": "POST",
+            "uri": "@parameters('notificationAdapterUri')",
+            "headers": {
+              "Content-Type": "application/json",
+              "Idempotency-Key": "@toLower(body('Parse_incident')['id'])"
+            },
+            "body": {
+              "IncidentReference": "@body('Parse_incident')['properties']['incidentNumber']",
+              "Severity": "@body('Parse_incident')['properties']['severity']",
+              "CreatedUtc": "@body('Parse_incident')['properties']['createdTimeUtc']",
+              "Detection": "T-05"
+            },
+            "authentication": {
+              "type": "ManagedServiceIdentity",
+              "audience": "@parameters('notificationAdapterAudience')"
+            },
+            "retryPolicy": {
+              "type": "none"
+            }
+          },
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          },
+          "runAfter": {}
+        },
+        "Check_adapter_response": {
+          "type": "If",
+          "expression": "@contains(createArray(202, 204), outputs('Call_notification_adapter')?['statusCode'])",
+          "actions": {
+            "Record_adapter_outcome": {
+              "type": "Compose",
+              "inputs": "@if(equals(outputs('Call_notification_adapter')?['statusCode'], 202), 'Accepted', 'ReplaySuppressed')",
+              "runAfter": {}
+            }
+          },
+          "else": {
+            "actions": {
+              "Unexpected_acknowledgement": {
+                "type": "Terminate",
+                "inputs": {
+                  "runStatus": "Failed",
+                  "runError": {
+                    "code": "UnexpectedAdapterAcknowledgement",
+                    "message": "Review the delivery state before replaying the incident."
+                  }
+                },
+                "runAfter": {}
+              }
+            }
+          },
+          "runAfter": {
+            "Call_notification_adapter": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Review_adapter_failure": {
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "NotificationManualReview",
+              "message": "Review the delivery state before replaying the incident."
+            }
+          },
+          "runAfter": {
+            "Call_notification_adapter": [
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "Skip_out_of_scope_incident": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Succeeded"
+            },
+            "runAfter": {}
+          }
+        }
+      }
+    }
+  },
+  "outputs": {}
+}

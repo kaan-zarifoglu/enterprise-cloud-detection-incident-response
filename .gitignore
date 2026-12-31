@@ -1,0 +1,75 @@
+# Terraform state, plans and local configuration
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.plan
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+backend.hcl
+backend.local.hcl
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+# Commit .terraform.lock.hcl when providers are resolved.
+
+# Credentials, private planning, and unsanitised evidence
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+private/
+evidence/raw/
+docs/architecture/diagrams/source.local.md
+
+# Editor and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+*.tfbackend
+*.local.hcl
+*.tfplan.*
+tfplan
+*.log
+*.kusto.result
+raw/
+*.har
+*.tfstate*
+
+# Local planning and portal captures
+/docs/*-approvals.md
+/docs/*-support.md
+/tests/detections/*-request.md
+/tests/detections/*-approval.md
+/evidence/**/*.png
+/evidence/**/*.jpg
+/evidence/**/*.jpeg
+/evidence/**/*.webp
+__pycache__/
+*.pyc
+/tests/detections/t-05-*-preflight.md
+/tests/detections/t-05-*-plan.md
+/tests/detections/t-05-*-path.md
+/tests/detections/t-05-*-terraform.md
+
+# Reviewed evidence only
+!/evidence/T-01-source-health/screenshots/13-entra-soc-reader-terraform-plan.png
+!/evidence/T-10-least-privilege/screenshots/02-security-workspace-log-query.png
+!/evidence/T-19-entra-log-ingestion/screenshots/03-security-cross-workspace-entra-counts.png
+!/evidence/T-20-azure-activity-access/screenshots/01-activity-cross-workspace-coverage.png
+!/evidence/T-21-key-vault-audit-logging/screenshots/06-key-vault-secret-access-results.png
+!/evidence/T-21-key-vault-audit-logging/screenshots/10-key-vault-probe-cleanup.png
+!/evidence/T-21-key-vault-audit-logging/screenshots/11-key-vault-probe-secret-soft-delete.png
+!/evidence/T-22-kql-validation/screenshots/08-activity-ingestion-latency.png
+!/evidence/T-22-kql-validation/screenshots/12-entra-activity-objectid-overlap.png

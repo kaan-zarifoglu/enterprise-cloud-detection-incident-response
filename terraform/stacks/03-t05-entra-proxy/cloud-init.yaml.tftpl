@@ -1,0 +1,40 @@
+#cloud-config
+ssh_pwauth: false
+
+apt:
+  preserve_sources_list: false
+  primary:
+    - arches: [default]
+      uri: https://archive.ubuntu.com/ubuntu
+  security:
+    - arches: [default]
+      uri: https://security.ubuntu.com/ubuntu
+
+write_files:
+  - path: /etc/cdir-t05/squid.conf
+    owner: root:root
+    permissions: '0644'
+    content: |
+      http_port ${proxy_ipv4}:${proxy_port}
+      acl t05_client src ${client_cidr}
+      acl tls_port port 443
+      acl t05_destinations dstdomain -n ${allowed_hostnames}
+      http_access deny !CONNECT
+      http_access deny !tls_port
+      http_access deny to_localhost
+      http_access deny to_linklocal
+      http_access allow t05_client t05_destinations
+      http_access deny all
+      cache deny all
+      logformat t05_connect %ts.%03tu %>a %rm %ru %>Hs %Ss
+      access_log daemon:/var/log/squid/access.log t05_connect CONNECT
+
+packages:
+  - squid
+
+runcmd:
+  - |
+    set -eu
+    squid -k parse -f /etc/cdir-t05/squid.conf
+    install -m 0644 /etc/cdir-t05/squid.conf /etc/squid/squid.conf
+    systemctl restart squid

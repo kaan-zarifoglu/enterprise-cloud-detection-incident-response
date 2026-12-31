@@ -1,0 +1,58 @@
+// Phase 08 reporting. Render the canonical Entra and Management workspace IDs locally.
+// Run from Security. The result is aggregate-only.
+let StartUtc = datetime(2026-12-23T00:00:00Z);
+let EndUtc = datetime(2026-12-30T00:00:00Z);
+let Expected = datatable(Destination:string, DataType:string)
+[
+    "Other","SigninLogs", "Other","AuditLogs", "Other","AADNonInteractiveUserSignInLogs",
+    "Other","AADServicePrincipalSignInLogs", "Other","AADManagedIdentitySignInLogs",
+    "Management","AzureActivity", "Management","SigninLogs",
+    "Security","AzureActivity", "Security","AZKVAuditLogs", "Security","SentinelHealth",
+    "Security","SentinelAudit", "Security","StorageBlobLogs"
+];
+let Sample = (Source:(TimeGenerated:datetime), Destination:string, DataType:string) {
+    Source
+    | where TimeGenerated>=StartUtc and TimeGenerated<EndUtc
+    | project Destination, DataType, TimeGenerated, IngestedUtc=ingestion_time()
+};
+let EventRows =
+    union
+        (Sample(workspace("__ENTRA_WORKSPACE_ID__").SigninLogs, "Other", "SigninLogs")),
+        (Sample(workspace("__ENTRA_WORKSPACE_ID__").AuditLogs, "Other", "AuditLogs")),
+        (Sample(workspace("__ENTRA_WORKSPACE_ID__").AADNonInteractiveUserSignInLogs, "Other", "AADNonInteractiveUserSignInLogs")),
+        (Sample(workspace("__ENTRA_WORKSPACE_ID__").AADServicePrincipalSignInLogs, "Other", "AADServicePrincipalSignInLogs")),
+        (Sample(workspace("__ENTRA_WORKSPACE_ID__").AADManagedIdentitySignInLogs, "Other", "AADManagedIdentitySignInLogs")),
+        (Sample(workspace("__MANAGEMENT_WORKSPACE_ID__").AzureActivity, "Management", "AzureActivity")),
+        (Sample(workspace("__MANAGEMENT_WORKSPACE_ID__").SigninLogs, "Management", "SigninLogs")),
+        (Sample(AzureActivity, "Security", "AzureActivity")),
+        (Sample(AZKVAuditLogs, "Security", "AZKVAuditLogs")),
+        (Sample(SentinelHealth, "Security", "SentinelHealth")),
+        (Sample(SentinelAudit, "Security", "SentinelAudit")),
+        (Sample(StorageBlobLogs, "Security", "StorageBlobLogs"));
+let Latency =
+    EventRows
+    | extend DelaySec=(IngestedUtc-TimeGenerated)/1s
+    | extend ValidDelaySec=iff(DelaySec>=0,DelaySec,real(null))
+    | summarize EventRows=count(), ActiveDays=dcount(startofday(TimeGenerated)), LatestEvent=max(TimeGenerated),
+                ValidDelays=countif(isnotnull(ValidDelaySec)), MissingIngestTime=countif(isnull(IngestedUtc)),
+                NegativeDelays=countif(DelaySec<0), P50Seconds=round(percentile(ValidDelaySec,50),1),
+                P95Seconds=round(percentile(ValidDelaySec,95),1), MaxSeconds=round(max(ValidDelaySec),1)
+      by Destination,DataType;
+let UsageMetrics =
+    union (Usage | extend Destination="Security"),
+          (workspace("__MANAGEMENT_WORKSPACE_ID__").Usage | extend Destination="Management"),
+          (workspace("__ENTRA_WORKSPACE_ID__").Usage | extend Destination="Other")
+    | where TimeGenerated>=StartUtc-1d and TimeGenerated<EndUtc+1d
+    | where StartTime>=StartUtc and StartTime<EndUtc
+    | where QuantityUnit =~ "MBytes"
+    | join kind=inner Expected on Destination,DataType
+    | summarize UsageRows=count(), TotalMB=round(sum(Quantity),6),
+                ReportedBillableMB=round(sumif(Quantity,IsBillable==true),6) by Destination,DataType;
+Expected
+| join kind=leftouter Latency on Destination,DataType
+| join kind=leftouter UsageMetrics on Destination,DataType
+| project Destination,DataType,EventRows=coalesce(EventRows,0),ActiveDays=coalesce(ActiveDays,0),LatestEvent,
+          ValidDelays=coalesce(ValidDelays,0),MissingIngestTime=coalesce(MissingIngestTime,0),
+          NegativeDelays=coalesce(NegativeDelays,0),P50Seconds,P95Seconds,MaxSeconds,
+          UsageRows=coalesce(UsageRows,0),TotalMB,ReportedBillableMB
+| order by Destination asc,DataType asc

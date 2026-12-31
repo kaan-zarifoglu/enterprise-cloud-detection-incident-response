@@ -1,0 +1,7 @@
+Azure CLI readback, captured 2026-12-27 from the authorized operator session.
+The display includes only the selected fields from the actual response.
+
+Name        : diag-kv-cdir-lab-audit
+Mode        : Dedicated
+Workspace   : law-alz-security-weu
+EnabledLogs : AuditEvent

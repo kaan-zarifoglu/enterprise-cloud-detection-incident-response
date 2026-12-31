@@ -1,0 +1,4 @@
+tenant_id = "REPLACE_TENANT"
+subscription_id = "REPLACE_SUBSCRIPTION"
+storage_account_name = "replacewithstateaccount"
+state_container_name = "tfstate-detection"

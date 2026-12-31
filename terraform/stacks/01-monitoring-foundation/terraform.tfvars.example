@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars and use the approved lab tenant and security subscription IDs.
+tenant_id       = "REPLACE_WITH_TENANT_GUID"
+subscription_id = "REPLACE_WITH_SECURITY_SUBSCRIPTION_GUID"
+
+# ADR 0001 defaults
+# workspace_resource_group_name = "rg-alz-security-weu"
+# workspace_name                = "law-alz-security-weu"
+
+# Existing Project 02 pilot user approved for the Sentinel Reader group.
+soc_pilot_user_object_id = "REPLACE_WITH_PILOT_OBJECT_GUID"

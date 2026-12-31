@@ -1,0 +1,26 @@
+[Unit]
+Description=CDIR SOAR notification adapter
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/var/lib/cdir-soar
+AssertPathIsMountPoint=/var/lib/cdir-soar
+
+[Service]
+Type=simple
+User=cdir-soar
+Group=cdir-soar
+WorkingDirectory=/opt/cdir-soar
+EnvironmentFile=/etc/cdir-soar/adapter.conf
+Environment=PYTHONDONTWRITEBYTECODE=1
+LoadCredential=soc-authorization:/etc/cdir-soar/soc-authorization
+ExecStart=/opt/cdir-soar/venv/bin/gunicorn --bind 127.0.0.1:8080 --workers 2 --timeout 55 host.adapter_host:create_app()
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/cdir-soar
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+SOAR_STATE_DIRECTORY=/var/lib/cdir-soar
+SOAR_TENANT_ID=<tenant-guid>
+SOAR_API_CLIENT_ID=<adapter-application-client-guid>
+SOAR_PLAYBOOK_CLIENT_ID=<logic-app-managed-identity-client-guid>
+SOAR_PLAYBOOK_OBJECT_ID=<logic-app-managed-identity-principal-guid>
+SOAR_WORKSPACE_ID=<security-workspace-arm-id>
+SOAR_SOC_URL=https://soc-gateway.example.invalid/notifications
+SOAR_RETRY_CONFIRMED_429=false

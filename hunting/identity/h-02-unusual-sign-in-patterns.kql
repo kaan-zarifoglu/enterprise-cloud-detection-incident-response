@@ -1,0 +1,110 @@
+// H-02: compare interactive sign-ins for one approved pilot and directory tenant.
+// Run from Security. Render the three input placeholders locally.
+let BaselineStartUtc = datetime(2026-12-02T00:00:00Z);
+let ReviewStartUtc = datetime(2026-12-23T00:00:00Z);
+let ReviewEndUtc = datetime(2026-12-30T00:00:00Z);
+let PilotObjectId = "__PILOT_OBJECT_ID__";
+let DirectoryTenantId = "__DIRECTORY_TENANT_ID__";
+let SourceCoverage =
+    workspace("__ENTRA_WORKSPACE_ID__").SigninLogs
+    | where TimeGenerated >= BaselineStartUtc - 1d and TimeGenerated < ReviewEndUtc + 1d
+    | where AADTenantId =~ DirectoryTenantId and IsInteractive == true
+    | where CreatedDateTime >= BaselineStartUtc and CreatedDateTime < ReviewEndUtc
+    | summarize RowsOnDate = count() by UtcDate = bin(CreatedDateTime, 1d)
+    | extend Window = iff(UtcDate < ReviewStartUtc, "Baseline", "Review")
+    | summarize SourceRows = sum(RowsOnDate), SourceActiveDays = count() by Window
+    | extend Section = "SourceCoverage";
+let PilotRows = materialize(
+    workspace("__ENTRA_WORKSPACE_ID__").SigninLogs
+    | where TimeGenerated >= BaselineStartUtc - 1d and TimeGenerated < ReviewEndUtc + 1d
+    | where AADTenantId =~ DirectoryTenantId and UserId =~ PilotObjectId and IsInteractive == true
+    | where (CreatedDateTime >= BaselineStartUtc and CreatedDateTime < ReviewEndUtc)
+        or (isnull(CreatedDateTime) and TimeGenerated >= BaselineStartUtc and TimeGenerated < ReviewEndUtc)
+    | project Id, CreatedDateTime, TimeGenerated, ResultType, IPAddress
+);
+let EligibleRows = materialize(
+    PilotRows
+    | where isnotempty(Id) and isnotnull(CreatedDateTime)
+    | extend Outcome = case(isempty(ResultType), "Unknown", ResultType == "0", "Success", "Failure")
+);
+let EventQuality = materialize(
+    EligibleRows
+    | summarize RowsPerId = count(), FirstCreated = min(CreatedDateTime), LastCreated = max(CreatedDateTime),
+                OutcomeVariants = make_set(Outcome, 3) by Id
+);
+let Events = materialize(
+    EligibleRows
+    | summarize Outcomes = make_set(Outcome, 3),
+                IPs = make_set_if(IPAddress, isnotempty(IPAddress), 2) by Id, TimeGenerated
+    | summarize arg_max(TimeGenerated, Outcomes, IPs) by Id
+    | join kind=inner (EventQuality | project Id, FirstCreated, LastCreated) on Id
+    | where FirstCreated == LastCreated
+    | project SignInUtc = FirstCreated,
+              Outcome = iff(array_length(Outcomes) == 1, tostring(Outcomes[0]), "Unknown"),
+              IPAddress = iff(array_length(IPs) == 1, tostring(IPs[0]), "")
+    | extend Window = iff(SignInUtc < ReviewStartUtc, "Baseline", "Review")
+);
+let Quality =
+    PilotRows
+    | summarize SourceRows = count(),
+                MissingEventIdRows = countif(isempty(Id)),
+                MissingEventTimeRows = countif(isnull(CreatedDateTime)),
+                EligibleSourceRows = countif(isnotempty(Id) and isnotnull(CreatedDateTime))
+    | extend Section = "InputQuality";
+let DuplicateQuality =
+    EventQuality
+    | summarize DistinctEventIds = count(),
+                RepeatedEventIds = countif(RowsPerId > 1),
+                ExtraRows = sum(RowsPerId - 1),
+                OutcomeVariantsAcrossRows = countif(array_length(OutcomeVariants) > 1),
+                ConflictingEventTimeIds = countif(FirstCreated != LastCreated)
+    | extend Section = "DuplicateQuality";
+let WindowTotals =
+    Events
+    | summarize Total = count(), Success = countif(Outcome == "Success"),
+                Failure = countif(Outcome == "Failure"), Unknown = countif(Outcome == "Unknown"),
+                MissingOrAmbiguousIP = countif(isempty(IPAddress)) by Window
+    | extend Section = "Window";
+let HourlyTotals =
+    Events
+    | summarize Total = count(), Success = countif(Outcome == "Success"),
+                Failure = countif(Outcome == "Failure"), Unknown = countif(Outcome == "Unknown")
+        by Window, BucketStartUtc = bin(SignInUtc, 1h)
+    | extend Section = "Hourly";
+let DailyTotals =
+    range BucketStartUtc from BaselineStartUtc to (ReviewEndUtc - 1d) step 1d
+    | join kind=leftouter (
+        Events
+        | summarize Total = count(), Success = countif(Outcome == "Success"),
+                    Failure = countif(Outcome == "Failure"), Unknown = countif(Outcome == "Unknown")
+            by BucketStartUtc = bin(SignInUtc, 1d)
+    ) on BucketStartUtc
+    | project BucketStartUtc, Total = coalesce(Total, 0), Success = coalesce(Success, 0),
+              Failure = coalesce(Failure, 0), Unknown = coalesce(Unknown, 0)
+    | extend Section = "Daily", Window = iff(BucketStartUtc < ReviewStartUtc, "Baseline", "Review");
+let HourOfDay =
+    Events
+    | summarize Total = count(), Success = countif(Outcome == "Success"),
+                Failure = countif(Outcome == "Failure"), Unknown = countif(Outcome == "Unknown")
+        by Window, HourUtc = datetime_part("hour", SignInUtc)
+    | extend Section = "HourOfDay";
+let AddressTotals = materialize(
+    Events
+    | where isnotempty(IPAddress)
+    | summarize Total = count(), Success = countif(Outcome == "Success"),
+                Failure = countif(Outcome == "Failure"), Unknown = countif(Outcome == "Unknown") by Window, IPAddress
+);
+let AddressCounts = AddressTotals | summarize DistinctIP = count() by Window | extend Section = "DistinctIP";
+let ReviewOnlyAddresses =
+    AddressTotals
+    | where Window == "Review"
+    | join kind=leftanti (AddressTotals | where Window == "Baseline" | project IPAddress) on IPAddress
+    | summarize DistinctIP = count(), Total = sum(Total), Success = sum(Success),
+                Failure = sum(Failure), Unknown = sum(Unknown)
+    | extend Section = "ReviewOnlyIP", Window = "Review";
+union SourceCoverage, Quality, DuplicateQuality, WindowTotals, HourlyTotals, DailyTotals, HourOfDay, AddressCounts, ReviewOnlyAddresses
+| project Section, Window, BucketStartUtc, HourUtc, Total, Success, Failure, Unknown,
+          DistinctIP, MissingOrAmbiguousIP, SourceRows, SourceActiveDays, MissingEventIdRows, MissingEventTimeRows,
+          EligibleSourceRows, DistinctEventIds, RepeatedEventIds, ExtraRows, OutcomeVariantsAcrossRows,
+          ConflictingEventTimeIds
+| order by Section asc, Window asc, BucketStartUtc asc, HourUtc asc

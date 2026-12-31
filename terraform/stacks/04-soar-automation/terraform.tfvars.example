@@ -1,0 +1,22 @@
+tenant_id                = "REPLACE_TENANT"
+subscription_id          = "REPLACE_MANAGEMENT_SUBSCRIPTION"
+security_subscription_id = "REPLACE_SECURITY_SUBSCRIPTION"
+
+# The SOAR core uses host = null and network_access = null (both defaults).
+# The following inputs are for the optional host variant.
+# notification_adapter_uri = "https://soar.example.invalid/notifications"
+# host = {
+#   vnet_address_space = "10.60.4.0/24"
+#   vm_size            = "Standard_D2ls_v7"
+#   zone               = "1"
+#   disk_controller_type = "NVMe"
+#   image_version      = "22.04.202612120"
+#   ssh_public_key     = "<approved-ssh-public-key>"
+# }
+
+# Use the current Microsoft Learn West Europe multitenant outbound IPv4 list.
+# network_access = {
+#   logic_app_outbound_cidrs = ["<West-Europe-Logic-Apps-outbound-IPv4>/32"]
+#   bastion_operator_cidrs = ["<current-operator-public-IPv4>/32"]
+#   soc_gateway_fqdn = "<approved-SOC-hostname>"
+# }

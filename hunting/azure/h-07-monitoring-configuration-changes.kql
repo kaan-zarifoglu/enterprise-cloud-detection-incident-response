@@ -1,0 +1,143 @@
+// H-07: historical diagnostic changes and observed delivery of scoped monitoring streams.
+// Run from Security. Render Management workspace, Security subscription/workspace and the lab vault locally.
+let StartUtc = datetime(2026-12-01T00:00:00Z);
+let EndUtc = datetime(2026-12-30T14:10:00Z);
+let ActivityRouteStart = datetime(2026-12-28T20:38:24Z);
+let ActivityRouteVerified = datetime(2026-12-28T21:02:46Z);
+let RecentTail = 2h;
+let SentinelInitial = datetime(2026-12-29T10:17:56Z);
+let SentinelCorrection = datetime(2026-12-29T15:02:25Z);
+let VaultProbeUtc = datetime(2026-12-27T18:36:13Z);
+let SecuritySubscription = tolower("__SECURITY_SUBSCRIPTION_ID__");
+let SecurityWorkspaceId = tolower("__SECURITY_WORKSPACE_ARM_ID__");
+let LabVaultId = tolower("__LAB_VAULT_RESOURCE_ID__");
+let DiagnosticOperations = dynamic(["microsoft.insights/diagnosticsettings/write", "microsoft.insights/diagnosticsettings/delete"]);
+let RuleOperations = dynamic(["microsoft.securityinsights/alertrules/write", "microsoft.securityinsights/alertrules/delete"]);
+let SettingRegex = @"^(.+)/providers/microsoft\.insights/diagnosticsettings/([^/]+)$";
+let SourceRows =
+    union (AzureActivity | extend Copy="Security", IngestedUtc=ingestion_time()),
+          (workspace("__MANAGEMENT_WORKSPACE_ID__").AzureActivity | extend Copy="Management", IngestedUtc=ingestion_time());
+let RoutedRows =
+    union
+        (AZKVAuditLogs | where _ResourceId =~ LabVaultId | project Stream="Vault audit", EventUtc=TimeGenerated,
+            IngestedUtc=ingestion_time(), Operation=tolower(OperationName), CorrelationId=tostring(CorrelationId)),
+        (SentinelAudit | project Stream="Sentinel Audit", EventUtc=TimeGenerated, IngestedUtc=ingestion_time(),
+            Operation=tolower(OperationName), CorrelationId=tostring(CorrelationId)),
+        (SentinelHealth | project Stream="Sentinel Health", EventUtc=TimeGenerated, IngestedUtc=ingestion_time(),
+            Operation=tolower(OperationName), CorrelationId="");
+let Activity = materialize(
+    SourceRows
+    | where TimeGenerated >= StartUtc and TimeGenerated < EndUtc
+    | extend EventId=tolower(EventDataId), Op=tolower(OperationNameValue), Stage=tolower(ActivityStatusValue),
+             Subscription=tolower(SubscriptionId), Scope=tolower(coalesce(_ResourceId,ResourceId)),
+             AuthScope=tolower(tostring(Authorization_d.scope)), CorrelationId=tolower(CorrelationId),
+             Directory=tolower(tostring(Claims_d["http://schemas.microsoft.com/identity/claims/tenantid"])),
+             Actor=tolower(tostring(Claims_d["http://schemas.microsoft.com/identity/claims/objectidentifier"])),
+             Request=parse_json(tostring(coalesce(Properties_d.requestbody,Properties_d.requestBody)))
+    | project TimeGenerated, IngestedUtc, Copy, EventId, Op, Stage, Subscription, Scope, AuthScope, CorrelationId,
+              Directory, Actor, CategoryValue, Request
+);
+let Changes = materialize(
+    Activity | where Op in (DiagnosticOperations)
+    | extend SettingId=case(Scope matches regex SettingRegex and AuthScope matches regex SettingRegex and Scope != AuthScope, "",
+                            Scope matches regex SettingRegex, Scope, AuthScope matches regex SettingRegex, AuthScope, "")
+    | extend SettingParent=extract(SettingRegex,1,SettingId),
+             SettingName=extract(SettingRegex,2,SettingId)
+);
+let ChangeEvents = materialize(
+    Changes | where isnotempty(EventId)
+    | summarize Copies=make_set(Copy), arg_max(TimeGenerated, *) by EventId
+);
+let Requests =
+    ChangeEvents
+    | where Op endswith "/write" and Stage in ("start","started")
+    | where isnotempty(CorrelationId) and isnotempty(SettingId) and isnotempty(Actor) and isnotempty(Directory)
+    | extend Payload=coalesce(Request.properties,Request.Properties,Request)
+    | extend Destination=tolower(tostring(coalesce(Payload.workspaceId,Payload.WorkspaceId))),
+             DestinationMode=tostring(coalesce(Payload.logAnalyticsDestinationType,Payload.LogAnalyticsDestinationType)),
+             Logs=coalesce(Payload.logs,Payload.Logs)
+    | where isnotempty(Destination)
+    | mv-apply Log = iff(coalesce(array_length(Logs),0)>0,Logs,dynamic([{}])) on (
+        extend Category=tolower(tostring(coalesce(Log.category,Log.Category))),
+               CategoryGroup=tolower(tostring(coalesce(Log.categoryGroup,Log.CategoryGroup))),
+               Enabled=tobool(coalesce(Log.enabled,Log.Enabled))
+        | extend EnabledSelection=iff(isnotempty(CategoryGroup),strcat("group:",CategoryGroup),Category)
+        | summarize EnabledCategories=array_sort_asc(make_set_if(EnabledSelection,Enabled==true and isnotempty(EnabledSelection)))
+    )
+    | summarize RequestUtc=min(TimeGenerated), Payloads=make_set(tostring(pack_array(Destination,DestinationMode,EnabledCategories)),2)
+        by CorrelationId,SettingId,Actor,Directory;
+let Timeline =
+    ChangeEvents
+    | where Stage in ("success","succeeded","failure","failed")
+    | join kind=leftouter Requests on CorrelationId,SettingId,Actor,Directory
+    | extend ConfigurationEvidence=case(Op endswith "/delete","Delete operation",
+                                        isnull(RequestUtc) or RequestUtc > TimeGenerated,"Request details unavailable",
+                                        array_length(Payloads)!=1,"Ambiguous requests",
+                                        "Matched write request")
+    | extend Tuple=iff(ConfigurationEvidence=="Matched write request",parse_json(tostring(Payloads[0])),dynamic(null))
+    | extend Section="Change", Destination=tostring(Tuple[0]), DestinationMode=tostring(Tuple[1]), EnabledCategories=Tuple[2]
+    | project Section, TimeGenerated, Op, Stage, SettingId, SettingParent, SettingName, Actor, Directory,
+              Subscription, Copies, ConfigurationEvidence, Destination, DestinationMode, EnabledCategories, EventId;
+let ChangeInput = Changes | summarize Rows=count(), MissingEventIds=countif(isempty(EventId)) by Copy,Op,Stage | extend Section="ChangeInput";
+let UniqueChanges = ChangeEvents | summarize Rows=count() by Op,Stage | extend Section="UniqueChanges";
+let PairedActivity = materialize(
+    Activity
+    | where Subscription == SecuritySubscription and CategoryValue =~ "Administrative" and isnotempty(EventId)
+    | summarize EventUtc=min(TimeGenerated),
+                FirstManagementIngest=minif(IngestedUtc,Copy=="Management"),
+                FirstSecurityIngest=minif(IngestedUtc,Copy=="Security"),
+                Copies=make_set(Copy), Op=take_any(Op), Stage=take_any(Stage) by EventId
+    | extend Phase=case(EventUtc<ActivityRouteStart,"Before route",EventUtc<ActivityRouteVerified,"Startup",
+                        EventUtc>=EndUtc-RecentTail,"Recent tail","Mature route"),
+             InManagement=set_has_element(Copies,"Management"), InSecurity=set_has_element(Copies,"Security")
+    | extend Delivery=case(InManagement and InSecurity,"Both",InManagement,"Management only","Security only")
+);
+let ActivityCoverage =
+    PairedActivity | summarize NativeIds=count(), First=min(EventUtc), Last=max(EventUtc),
+                                SecurityP95Seconds=percentile(iff(FirstSecurityIngest>=EventUtc,datetime_diff("second",FirstSecurityIngest,EventUtc),long(null)),95)
+        by Phase,Delivery
+    | extend Section="ActivityCoverage";
+let ActivityExceptions =
+    PairedActivity | where Phase in ("Startup","Mature route","Recent tail") and Delivery!="Both"
+    | summarize Rows=count(), First=min(EventUtc), Last=max(EventUtc) by Phase,Delivery,Op,Stage
+    | extend Section="ActivityExceptions";
+let ActivityQuality =
+    Activity | where Subscription==SecuritySubscription and CategoryValue =~ "Administrative"
+    | summarize Rows=count(),MissingEventIds=countif(isempty(EventId)) by Copy
+    | extend Section="ActivityQuality";
+let Streams = materialize(
+    RoutedRows | where EventUtc>=StartUtc and EventUtc<EndUtc
+    | extend Phase=iff(Stream=="Vault audit","Observed window",
+                       case(EventUtc<SentinelInitial,"Before original setting",
+                            EventUtc<SentinelCorrection,"Original scope","Corrected scope"))
+);
+let StreamCoverage =
+    Streams | summarize Rows=count(), ActiveUtcDays=dcount(startofday(EventUtc)), First=min(EventUtc), Last=max(EventUtc),
+                        FirstIngest=min(IngestedUtc), LastIngest=max(IngestedUtc),
+                        IngestP95Seconds=percentile(iff(IngestedUtc>=EventUtc,datetime_diff("second",IngestedUtc,EventUtc),long(null)),95)
+        by Stream,Phase
+    | extend Section="StreamCoverage";
+let ExpectedRuleAudits =
+    Activity | where Op in (RuleOperations) and Scope startswith_cs strcat(SecurityWorkspaceId,"/providers/microsoft.securityinsights/alertrules/")
+                     and Stage in ("success","succeeded") and isnotempty(CorrelationId) and isnotempty(EventId)
+    | summarize min(TimeGenerated) by EventId, Op, CorrelationId
+    | extend Phase=case(min_TimeGenerated<SentinelInitial,"Before original setting",
+                        min_TimeGenerated<SentinelCorrection,"Original scope","Corrected scope");
+let ObservedRuleAudits =
+    Streams | where Stream=="Sentinel Audit" and Operation in (RuleOperations) and isnotempty(CorrelationId)
+    | summarize AuditRows=count() by Op=Operation,CorrelationId=tolower(CorrelationId);
+let RuleAuditCoverage =
+    ExpectedRuleAudits | join kind=leftouter ObservedRuleAudits on Op,CorrelationId
+    | summarize ActivitySuccesses=count(), MatchedAudits=countif(AuditRows>0), MissingAudits=countif(isnull(AuditRows)) by Phase
+    | extend Section="RuleAuditCoverage";
+let HealthOperations =
+    Streams | where Stream=="Sentinel Health"
+    | summarize Rows=count(), First=min(EventUtc),Last=max(EventUtc) by Phase,Operation
+    | extend Section="HealthOperations";
+let VaultProbe =
+    Streams | where Stream=="Vault audit" and Operation=="vaultget"
+    | where EventUtc between (VaultProbeUtc-15s .. VaultProbeUtc+15s)
+    | summarize Rows=count() | extend Section="VaultProbe";
+union Timeline, ChangeInput, UniqueChanges, ActivityCoverage, ActivityExceptions, ActivityQuality,
+      StreamCoverage, RuleAuditCoverage, HealthOperations, VaultProbe
+| order by Section asc, TimeGenerated asc, Phase asc

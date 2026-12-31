@@ -1,0 +1,88 @@
+// Prepend this fixture to the rendered query and replace its three source expressions
+// with FixtureSigninLogs, FixtureAzureActivity and FixtureAZKVAuditLogs, respectively.
+// Window: [2026-01-15T00:00:00Z, 2026-01-16T00:00:00Z).
+// Tenant: 10000000-0000-0000-0000-000000000001
+// Pilot: 20000000-0000-0000-0000-000000000001
+// Vault: /subscriptions/10000000-0000-0000-0000-000000000001/resourceGroups/test-rg/providers/Microsoft.KeyVault/vaults/test-vault
+// Secret: dummy
+// Expected read IDs: positive-secret, positive-vault-at-30m, positive-repeated-signin.
+let FixtureTenantId = "10000000-0000-0000-0000-000000000001";
+let FixturePilotId = "20000000-0000-0000-0000-000000000001";
+let FixtureOtherPrincipal = "20000000-0000-0000-0000-000000000002";
+let FixtureAdminId = "20000000-0000-0000-0000-000000000003";
+let FixtureVaultId = "/subscriptions/10000000-0000-0000-0000-000000000001/resourceGroups/test-rg/providers/Microsoft.KeyVault/vaults/test-vault";
+let FixtureCases = datatable(Scenario:string, Slot:int)
+[
+    "positive-secret", 0,
+    "positive-vault-at-30m", 1,
+    "positive-repeated-signin", 2,
+    "actor-is-pilot-wrong-recipient", 3,
+    "wrong-caller", 4,
+    "wrong-tenant", 5,
+    "wrong-grant-vault", 6,
+    "wrong-read-vault", 7,
+    "wrong-secret-grant-scope", 8,
+    "grant-before-signin", 9,
+    "read-before-grant", 10,
+    "grant-equals-read", 11,
+    "outside-30m", 12,
+    "missing-signin", 13,
+    "missing-grant", 14,
+    "missing-read", 15,
+    "failed-signin", 16,
+    "failed-grant", 17,
+    "denied-read", 18,
+    "missing-recipient", 19,
+    "missing-caller", 20,
+    "wrong-role", 21,
+    "missing-read-reference", 22
+]
+| extend CaseStartUtc = datetime(2026-01-15T00:00:00Z) + Slot * 1h;
+let FixtureSigninLogs = FixtureCases
+| where Scenario != "missing-signin"
+| extend Observations = case(Scenario == "positive-repeated-signin", dynamic([0, 1, 1]),
+                             Scenario == "grant-before-signin", dynamic([12]), dynamic([0]))
+| mv-expand OffsetMinute = Observations to typeof(long)
+| project TimeGenerated = CaseStartUtc + OffsetMinute * 1m,
+          Id = strcat(Scenario, "-signin"), AADTenantId = FixtureTenantId, UserId = FixturePilotId,
+          IsInteractive = true, ResultType = iff(Scenario == "failed-signin", "50126", "0"),
+          UserPrincipalName = "pilot@example.test", IPAddress = "192.0.2.10";
+let FixtureAzureActivity = FixtureCases
+| where Scenario != "missing-grant"
+| extend Actor = iff(Scenario == "actor-is-pilot-wrong-recipient", FixturePilotId, FixtureAdminId),
+         Recipient = case(Scenario == "actor-is-pilot-wrong-recipient", FixtureOtherPrincipal,
+                          Scenario == "missing-recipient", "", FixturePilotId),
+         Scope = case(Scenario == "positive-vault-at-30m", FixtureVaultId,
+                      Scenario == "wrong-grant-vault", strcat(FixtureVaultId, "-other/secrets/dummy"),
+                      Scenario == "wrong-secret-grant-scope", strcat(FixtureVaultId, "/secrets/another"),
+                      strcat(FixtureVaultId, "/secrets/dummy")),
+         RoleGuid = iff(Scenario == "wrong-role", "30000000-0000-0000-0000-000000000001",
+                        "4633458b-17de-408a-b874-0445c86b69e6")
+| mv-expand Status = pack_array("Start", iff(Scenario == "failed-grant", "Failure", "Success")) to typeof(string)
+| extend ResourceId = strcat(Scope,
+    "/providers/Microsoft.Authorization/roleAssignments/40000000-0000-0000-0000-0000000000",
+    iff(Slot < 10, strcat("0", Slot), tostring(Slot)))
+| project TimeGenerated = CaseStartUtc + iff(Status == "Start", 9m, 10m),
+          OperationNameValue = "Microsoft.Authorization/roleAssignments/write",
+          ActivityStatusValue = Status, EventDataId = strcat(Scenario, "-", Status),
+          CorrelationId = strcat(Scenario, "-grant"), _ResourceId = ResourceId,
+          Authorization_d = bag_pack("scope", ResourceId),
+          Claims_d = bag_pack("http://schemas.microsoft.com/identity/claims/objectidentifier", Actor,
+                               "http://schemas.microsoft.com/identity/claims/tenantid",
+                               iff(Scenario == "wrong-tenant", "10000000-0000-0000-0000-000000000002", FixtureTenantId)),
+          Properties_d = bag_pack("requestbody", iff(Status == "Start", tostring(bag_pack("properties", bag_pack(
+              "principalId", Recipient, "principalType", "User",
+              "roleDefinitionId", strcat("/providers/Microsoft.Authorization/roleDefinitions/", RoleGuid)))), ""));
+let FixtureAZKVAuditLogs = FixtureCases
+| where Scenario != "missing-read"
+| project TimeGenerated = CaseStartUtc + case(Scenario == "positive-vault-at-30m", 30m,
+    Scenario == "outside-30m", 30m + 1s, Scenario == "read-before-grant", 8m,
+    Scenario == "grant-equals-read", 10m, 20m),
+          CorrelationId = iff(Scenario == "missing-read-reference", "", Scenario),
+          _ResourceId = iff(Scenario == "wrong-read-vault", strcat(FixtureVaultId, "-other"), FixtureVaultId),
+          OperationName = "SecretGet", HttpStatusCode = iff(Scenario == "denied-read", 403, 200),
+          ResultType = "Success", IsRbacAuthorized = Scenario != "denied-read",
+          RequestUri = "https://test-vault.vault.azure.net/secrets/dummy",
+          Identity = bag_pack("claim", bag_pack("oid", case(Scenario == "missing-caller", "",
+               Scenario == "wrong-caller", FixtureOtherPrincipal, FixturePilotId),
+               "iss", strcat("https://sts.windows.net/", FixtureTenantId, "/")));

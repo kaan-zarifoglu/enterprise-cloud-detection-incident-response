@@ -1,0 +1,108 @@
+// H-03: historical Azure RBAC grants and removals. Run from Security Logs.
+// Render the Management workspace ID locally. The grant detail includes sensitive IDs.
+let StartUtc = datetime(2026-12-01T00:00:00Z);
+let EndUtc = datetime(2026-12-30T00:00:00Z);
+let Writes = "microsoft.authorization/roleassignments/write";
+let Deletes = "microsoft.authorization/roleassignments/delete";
+let GuidPattern = @"^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$";
+let AssignmentPattern = @"^(.+)/providers/microsoft\.authorization/roleassignments/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$";
+let SourceRows =
+    union (AzureActivity | extend Source = "Security"),
+          (workspace("__MANAGEMENT_WORKSPACE_ID__").AzureActivity | extend Source = "Management");
+let Activity = materialize(
+    SourceRows
+    | where TimeGenerated >= StartUtc and TimeGenerated < EndUtc
+    | where OperationNameValue in~ (Writes, Deletes)
+    | extend Operation = tolower(OperationNameValue), Stage = tolower(ActivityStatusValue),
+             AssignmentId = tolower(coalesce(_ResourceId, ResourceId)),
+             DirectoryTenant = tolower(tostring(Claims_d["http://schemas.microsoft.com/identity/claims/tenantid"])),
+             Actor = tolower(tostring(Claims_d["http://schemas.microsoft.com/identity/claims/objectidentifier"])),
+             CorrelationId = tolower(CorrelationId), EventDataId = tolower(EventDataId)
+    | extend GrantScope = extract(AssignmentPattern, 1, AssignmentId),
+             AuthorizationScope = tolower(tostring(Authorization_d.scope)),
+             Body = parse_json(tostring(coalesce(Properties_d.requestbody, Properties_d.requestBody)))
+    | project TimeGenerated, Source, Operation, Stage, AssignmentId, GrantScope, EventDataId,
+              CorrelationId, DirectoryTenant, Actor, AuthorizationScope, Body
+);
+let Events = materialize(
+    Activity
+    | where isnotempty(EventDataId)
+    | summarize arg_max(TimeGenerated, *) by EventDataId
+);
+let GrantRequests =
+    Events
+    | where Operation == Writes and Stage in ("start", "started")
+    | extend Props = coalesce(Body.properties, Body.Properties)
+    | extend Recipient = tolower(tostring(coalesce(Props.principalId, Props.PrincipalId))),
+             PrincipalType = tostring(coalesce(Props.principalType, Props.PrincipalType)),
+             RoleDefinitionId = tolower(tostring(coalesce(Props.roleDefinitionId, Props.RoleDefinitionId))),
+             RequestScope = tolower(tostring(coalesce(Props.scope, Props.Scope)))
+    | where isnotempty(GrantScope) and (isempty(RequestScope) or RequestScope == GrantScope)
+    | where (AuthorizationScope == AssignmentId or AuthorizationScope == GrantScope)
+    | where DirectoryTenant matches regex GuidPattern and Actor matches regex GuidPattern
+        and Recipient matches regex GuidPattern
+        and isnotempty(CorrelationId)
+        and RoleDefinitionId matches regex @"/providers/microsoft\.authorization/roledefinitions/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+    | summarize RequestUtc = min(TimeGenerated),
+                Payloads = make_set(tostring(pack_array(Recipient, PrincipalType, RoleDefinitionId)), 2)
+        by CorrelationId, AssignmentId, DirectoryTenant, Actor;
+let GrantCompletions = materialize(
+    Events
+    | where Operation == Writes and Stage in ("success", "succeeded")
+    | summarize arg_min(TimeGenerated, *) by CorrelationId, AssignmentId, DirectoryTenant, Actor
+    | project GrantedUtc = TimeGenerated, CorrelationId, AssignmentId,
+              DirectoryTenant, Actor, GrantScope, AuthorizationScope
+    | extend ValidCompletion = isnotempty(GrantScope) and (AuthorizationScope == GrantScope or AuthorizationScope == AssignmentId)
+        and DirectoryTenant matches regex GuidPattern and Actor matches regex GuidPattern and isnotempty(CorrelationId)
+);
+let LifecycleGrants = materialize(
+    GrantCompletions
+    | where isnotempty(GrantScope) and DirectoryTenant matches regex GuidPattern
+    | project DirectoryTenant, AssignmentId, GrantedUtc
+    | distinct DirectoryTenant, AssignmentId, GrantedUtc
+    | sort by DirectoryTenant asc, AssignmentId asc, GrantedUtc asc
+    | serialize
+    | extend NextGrantUtc = iff(DirectoryTenant == next(DirectoryTenant) and AssignmentId == next(AssignmentId),
+                               next(GrantedUtc), datetime(null))
+);
+let DeleteEvents = materialize(
+    Events
+    | where Operation == Deletes and Stage in ("success", "succeeded")
+    | where isnotempty(GrantScope) and DirectoryTenant matches regex GuidPattern
+        and (AuthorizationScope == AssignmentId or AuthorizationScope == GrantScope)
+    | project DirectoryTenant, AssignmentId, DeletedUtc = TimeGenerated, DeletingActor = Actor, DeleteEventId = EventDataId
+);
+let MatchedDeletes = materialize(
+    LifecycleGrants
+    | join kind=inner DeleteEvents on DirectoryTenant, AssignmentId
+    | where DeletedUtc > GrantedUtc and (isnull(NextGrantUtc) or DeletedUtc < NextGrantUtc)
+    | project DirectoryTenant, AssignmentId, GrantedUtc, DeletedUtc, DeletingActor, DeleteEventId
+);
+let FirstDeletes =
+    MatchedDeletes
+    | summarize DeleteEventCount = count(), arg_min(DeletedUtc, DeletingActor) by DirectoryTenant, AssignmentId, GrantedUtc;
+let Grants =
+    GrantCompletions
+    | join kind=leftouter GrantRequests on CorrelationId, AssignmentId, DirectoryTenant, Actor
+    | extend Attribution = case(not(ValidCompletion), "Incomplete completion keys",
+                                isnull(RequestUtc) or RequestUtc > GrantedUtc, "No preceding validated request",
+                                array_length(Payloads) != 1, "Conflicting request payload",
+                                "Matched request")
+    | extend Payload = iff(Attribution == "Matched request", parse_json(tostring(Payloads[0])), dynamic(null))
+    | extend Recipient = tostring(Payload[0]), PrincipalType = tostring(Payload[1]), RoleDefinitionId = tostring(Payload[2]),
+             ScopeType = case(GrantScope matches regex @"^/subscriptions/[^/]+$", "Subscription",
+                              GrantScope matches regex @"^/subscriptions/[^/]+/resourcegroups/[^/]+$", "ResourceGroup",
+                              GrantScope startswith "/providers/microsoft.management/managementgroups/", "ManagementGroup",
+                              isempty(GrantScope), "Unresolved", "Resource")
+    | join kind=leftouter FirstDeletes on DirectoryTenant, AssignmentId, GrantedUtc
+    | extend Section = "Grant", DeleteEventCount = coalesce(DeleteEventCount, 0)
+    | project Section, GrantedUtc, RequestUtc, AssignmentId, GrantScope, ScopeType, Actor, DirectoryTenant,
+              Recipient, PrincipalType, RoleDefinitionId, Attribution, DeletedUtc, DeletingActor, DeleteEventCount;
+let SourceCounts = Activity | summarize Rows = count() by Source, Operation, Stage | extend Section = "SourceCounts";
+let EventCounts = Events | summarize Rows = count() by Operation, Stage | extend Section = "EventCounts";
+let UnmatchedDeletes =
+    DeleteEvents | join kind=leftanti (MatchedDeletes | distinct DeleteEventId) on DeleteEventId
+    | extend Section = "UnmatchedDelete"
+    | project Section, DeletedUtc, AssignmentId, DirectoryTenant, DeletingActor;
+union Grants, SourceCounts, EventCounts, UnmatchedDeletes
+| order by Section asc, GrantedUtc asc, DeletedUtc asc, Operation asc, Stage asc, Source asc

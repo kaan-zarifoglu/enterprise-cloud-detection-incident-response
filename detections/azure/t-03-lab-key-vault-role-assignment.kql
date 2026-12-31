@@ -1,0 +1,52 @@
+// Render the placeholders locally and use the Management Activity source.
+let StartUtc = datetime(__START_UTC__);
+let EndUtc = datetime(__END_UTC__);
+let VaultResourceId = tolower("__LAB_VAULT_RESOURCE_ID__");
+let ObjectIdPattern = @"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$";
+let EmptyObjectId = "00000000-0000-0000-0000-000000000000";
+let RoleAssignmentWrites =
+    workspace("__MANAGEMENT_WORKSPACE_ID__").AzureActivity
+    | where TimeGenerated >= StartUtc and TimeGenerated < EndUtc
+    | where OperationNameValue =~ "Microsoft.Authorization/roleAssignments/write"
+    | extend RoleAssignmentResourceId = tolower(_ResourceId),
+             AuthorizationScope = tolower(tostring(Authorization_d.scope))
+    | where RoleAssignmentResourceId startswith_cs strcat(VaultResourceId, "/")
+    | extend GrantScope = extract(@"^(.+)/providers/microsoft\.authorization/roleassignments/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$", 1, RoleAssignmentResourceId)
+    | where GrantScope == VaultResourceId
+        or (GrantScope startswith_cs strcat(VaultResourceId, "/secrets/")
+            and substring(GrantScope, strlen(VaultResourceId)) matches regex @"^/secrets/[a-z0-9-]+$")
+    | where AuthorizationScope == RoleAssignmentResourceId or AuthorizationScope == GrantScope
+    | extend GrantingActorObjectId = tolower(tostring(Claims_d["http://schemas.microsoft.com/identity/claims/objectidentifier"])),
+             DirectoryTenantId = tolower(tostring(Claims_d["http://schemas.microsoft.com/identity/claims/tenantid"]))
+    | where isnotempty(CorrelationId) and isnotempty(EventDataId)
+    | where GrantingActorObjectId matches regex ObjectIdPattern and GrantingActorObjectId != EmptyObjectId
+    | where DirectoryTenantId matches regex ObjectIdPattern and DirectoryTenantId != EmptyObjectId
+    | project TimeGenerated, EventDataId, ActivityStatusValue, CorrelationId, RoleAssignmentResourceId,
+              GrantScope, GrantingActorObjectId, DirectoryTenantId, RequestBody = Properties_d.requestbody;
+let Requests =
+    RoleAssignmentWrites
+    | where ActivityStatusValue =~ "Start"
+    | extend RequestProperties = parse_json(tostring(RequestBody)).properties
+    | extend RecipientObjectId = tolower(tostring(RequestProperties.principalId)),
+             RecipientPrincipalType = tostring(RequestProperties.principalType),
+             RoleDefinitionId = tolower(tostring(RequestProperties.roleDefinitionId))
+    | where RecipientObjectId matches regex ObjectIdPattern and RecipientObjectId != EmptyObjectId
+    | where RoleDefinitionId matches regex @"/providers/microsoft\.authorization/roledefinitions/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    | summarize RequestStartedUtc = min(TimeGenerated),
+                RequestVariants = make_set(tostring(pack_array(RecipientObjectId, RecipientPrincipalType, RoleDefinitionId)), 2)
+        by CorrelationId, RoleAssignmentResourceId, GrantScope, GrantingActorObjectId, DirectoryTenantId
+    | where array_length(RequestVariants) == 1
+    | extend RequestTuple = parse_json(tostring(RequestVariants[0]))
+    | extend RecipientObjectId = tostring(RequestTuple[0]),
+             RecipientPrincipalType = tostring(RequestTuple[1]),
+             RoleDefinitionId = tostring(RequestTuple[2]);
+RoleAssignmentWrites
+| where ActivityStatusValue in~ ("Success", "Succeeded")
+| join kind=inner (Requests) on CorrelationId, RoleAssignmentResourceId, GrantScope, GrantingActorObjectId, DirectoryTenantId
+| where RequestStartedUtc <= TimeGenerated
+| summarize arg_min(TimeGenerated, EventDataId)
+    by RequestStartedUtc, CorrelationId, RoleAssignmentResourceId, GrantScope, GrantingActorObjectId,
+       DirectoryTenantId, RecipientObjectId, RecipientPrincipalType, RoleDefinitionId
+| project TimeGenerated, RequestStartedUtc, EventDataId, CorrelationId, VaultResourceId, GrantScope,
+          RoleAssignmentResourceId, RoleDefinitionId, GrantingActorObjectId, RecipientObjectId,
+          RecipientPrincipalType, DirectoryTenantId

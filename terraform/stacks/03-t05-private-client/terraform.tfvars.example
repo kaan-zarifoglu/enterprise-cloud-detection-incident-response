@@ -1,0 +1,19 @@
+tenant_id             = "REPLACE_WITH_TENANT_GUID"
+corp_subscription_id = "REPLACE_WITH_CORP_SUBSCRIPTION_GUID"
+client_subnet_cidr    = "10.20.1.0/24"
+client_host_number    = 20
+client_ssh_public_key = "ssh-rsa REPLACE_WITH_CLIENT_PUBLIC_KEY"
+
+# Leave unset until the network owner confirms both shared NSG allowances,
+# the static client address, and the private HTTPS proxy.
+#
+# client_egress = {
+#   approval_reference      = "REPLACE_WITH_NETWORK_APPROVAL"
+#   bastion_ssh_source_cidr = "REPLACE_WITH_CONFIRMED_BASTION_IPV4_CIDR"
+#   https_proxy = {
+#     scheme         = "https"
+#     fqdn           = "proxy.example.invalid"
+#     port           = 443
+#     ipv4_addresses = ["REPLACE_WITH_APPROVED_PROXY_IPV4"]
+#   }
+# }

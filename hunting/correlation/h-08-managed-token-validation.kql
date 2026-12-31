@@ -1,0 +1,20 @@
+// H-08 companion. Render the lab vault, directory tenant, Entra workspace and Key Vault audience locally.
+// Compare identifiers inside the query. The output contains only UTC times, outcomes and equality flags.
+let Reads = AZKVAuditLogs
+| where TimeGenerated >= datetime(2026-12-27) and TimeGenerated < datetime(2026-12-30)
+| where _ResourceId =~ "__LAB_VAULT_RESOURCE_ID__" and OperationName =~ "SecretGet"
+| extend Principal=tolower(tostring(Identity.claim.oid)),
+         Directory=extract(@"^https://sts\.windows\.net/([a-f0-9-]{36})/?$",1,tolower(tostring(Identity.claim.iss)))
+| project ReadUtc=TimeGenerated, Code=HttpStatusCode, Principal, Directory, VaultToken=tostring(Identity.claim.uti);
+let Managed = workspace("__ENTRA_WORKSPACE_ID__").AADManagedIdentitySignInLogs
+| where TimeGenerated >= datetime(2026-12-27) and TimeGenerated < datetime(2026-12-30) and ResourceIdentity =~ "__KEY_VAULT_AUDIENCE_APP_ID__"
+| project SignInUtc=CreatedDateTime, Principal=tolower(ServicePrincipalId), Directory=tolower(AADTenantId),
+          EntraToken=tostring(UniqueTokenIdentifier), ResultType;
+Reads
+| where Directory =~ "__DIRECTORY_TENANT_ID__" and isnotempty(Principal)
+| join kind=inner Managed on Principal,Directory
+| where SignInUtc<ReadUtc and ReadUtc-SignInUtc<1m
+| extend ComparableTokens=isnotempty(VaultToken) and isnotempty(EntraToken)
+| extend TokenMatches=ComparableTokens and VaultToken==EntraToken
+| project ReadUtc, SignInUtc, Code, ResultType, ComparableTokens, TokenMatches
+| order by ReadUtc asc

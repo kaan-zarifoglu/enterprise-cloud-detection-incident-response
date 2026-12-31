@@ -1,0 +1,24 @@
+// H-01 historical lifecycle query from the 2026-12-29 investigation.
+// Run from Security. Substitute the local values before running.
+let FromUtc = datetime(2026-12-22T17:00:00Z);
+let UntilUtc = datetime(2026-12-29T17:00:00Z);
+let VaultId = tolower("__LAB_VAULT_RESOURCE_ID__");
+let Events =
+    union AzureActivity, workspace("__MANAGEMENT_WORKSPACE_ID__").AzureActivity
+    | where TimeGenerated >= FromUtc and TimeGenerated < UntilUtc
+    | where OperationNameValue in~ (
+        "Microsoft.Authorization/roleAssignments/write",
+        "Microsoft.Authorization/roleAssignments/delete")
+    | extend AssignmentId = tolower(_ResourceId)
+    | where AssignmentId startswith_cs strcat(VaultId, "/")
+    | extend GrantScope = extract(
+        @"^(.+)/providers/microsoft\.authorization/roleassignments/[0-9a-f-]{36}$", 1, AssignmentId)
+    | where GrantScope == VaultId
+        or (GrantScope startswith_cs strcat(VaultId, "/")
+            and substring(GrantScope, strlen(VaultId)) matches regex @"^/secrets/[a-z0-9-]+$")
+    | where isnotempty(EventDataId)
+    | summarize arg_max(TimeGenerated, *) by EventDataId;
+Events
+| extend ScopeType = iff(GrantScope == VaultId, "Vault", "Secret")
+| summarize Events = count() by ScopeType, OperationNameValue, ActivityStatusValue
+| order by ScopeType asc, OperationNameValue asc, ActivityStatusValue asc

@@ -1,0 +1,29 @@
+{
+  "displayName": "CDIR T-05 | Notify SOC",
+  "order": 100,
+  "triggeringLogic": {
+    "isEnabled": false,
+    "triggersOn": "Incidents",
+    "triggersWhen": "Created",
+    "conditions": [
+      {
+        "conditionType": "Property",
+        "conditionProperties": {
+          "propertyName": "IncidentRelatedAnalyticRuleIds",
+          "operator": "Contains",
+          "propertyValues": [${jsonencode(analytics_rule_id)}]
+        }
+      }
+    ]
+  },
+  "actions": [
+    {
+      "order": 1,
+      "actionType": "RunPlaybook",
+      "actionConfiguration": {
+        "logicAppResourceId": ${jsonencode(playbook_resource_id)},
+        "tenantId": ${jsonencode(playbook_tenant_id)}
+      }
+    }
+  ]
+}

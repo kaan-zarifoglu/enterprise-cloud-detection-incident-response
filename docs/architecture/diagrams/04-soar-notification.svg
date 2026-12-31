@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 940" width="1600" height="940" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="04 | SOAR notification flow">
+<defs><marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0B6BC7"/></marker><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1A7F37"/></marker><marker id="red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C62828"/></marker><marker id="grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6B7280"/></marker><marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#B26A00"/></marker></defs>
+<rect width="1600" height="940" fill="#fff"/><rect x="40" y="32" width="1520" height="92" rx="6" fill="#0F2747"/>
+<text x="800" y="74" font-size="30" fill="#fff" font-weight="700" text-anchor="middle">04 | SOAR notification flow</text>
+<text x="800" y="106" font-size="18" fill="#fff" font-weight="400" text-anchor="middle">Core deployed disabled, verified and removed on 31 Dec 2026. Notification delivery tested offline only.</text>
+<rect x="40" y="150" width="320" height="640" rx="8" fill="#FAFBFD" stroke="#0B6BC7" stroke-width="1.5"/>
+<text x="56" y="177" font-size="17" fill="#0B6BC7" font-weight="700" text-anchor="start">Security subscription</text>
+<rect x="60" y="200" width="280" height="110" rx="6" fill="#FFF6E0" stroke="#B26A00" stroke-width="2" stroke-dasharray="8 5"/>
+<text x="200.0" y="250.5" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">T-05 incident</text>
+<text x="200.0" y="271.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Created by the scheduled rule</text>
+<rect x="60" y="400" width="280" height="120" rx="6" fill="#F3F4F6" stroke="#6B7280" stroke-width="2"/>
+<text x="200.0" y="445.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Automation rule</text>
+<text x="200.0" y="466.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Incident creation only</text>
+<text x="200.0" y="487.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Exact T-05 rule ID</text>
+<rect x="440" y="150" width="420" height="640" rx="8" fill="#FAFBFD" stroke="#6B7280" stroke-width="1.5" stroke-dasharray="8 5"/>
+<text x="456" y="177" font-size="17" fill="#6B7280" font-weight="700" text-anchor="start">rg-cdir-soar-weu (removed)</text>
+<rect x="460" y="390" width="380" height="140" rx="6" fill="#F3F4F6" stroke="#6B7280" stroke-width="2"/>
+<text x="650.0" y="434.5" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Logic App playbook</text>
+<text x="650.0" y="455.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Checks workspace and rule again</text>
+<text x="650.0" y="476.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Sends four approved fields</text>
+<text x="650.0" y="497.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">No automatic retries</text>
+<rect x="460" y="620" width="380" height="110" rx="6" fill="#F3F4F6" stroke="#6B7280" stroke-width="2"/>
+<text x="650.0" y="660.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">System-assigned identity</text>
+<text x="650.0" y="681.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Sentinel Reader on the workspace</text>
+<text x="650.0" y="702.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Notifications.Submit on the adapter API</text>
+<rect x="940" y="150" width="620" height="640" rx="8" fill="#FAFBFD" stroke="#B26A00" stroke-width="1.5" stroke-dasharray="8 5"/>
+<text x="956" y="177" font-size="17" fill="#B26A00" font-weight="700" text-anchor="start">Notification adapter (not hosted)</text>
+<rect x="960" y="390" width="270" height="140" rx="6" fill="#E8F5EC" stroke="#1A7F37" stroke-width="2"/>
+<text x="1095.0" y="434.5" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Adapter</text>
+<text x="1095.0" y="455.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Validates the Entra token</text>
+<text x="1095.0" y="476.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Claims the incident key</text>
+<text x="1095.0" y="497.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">before sending</text>
+<rect x="960" y="620" width="270" height="110" rx="6" fill="#E8F5EC" stroke="#1A7F37" stroke-width="2"/>
+<text x="1095.0" y="660.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">SQLite ledger</text>
+<text x="1095.0" y="681.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Replay sends nothing</text>
+<text x="1095.0" y="702.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Interrupted claims stay pending</text>
+<rect x="1310" y="390" width="230" height="140" rx="6" fill="#FFF6E0" stroke="#B26A00" stroke-width="2" stroke-dasharray="8 5"/>
+<text x="1425.0" y="445.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">SOC destination</text>
+<text x="1425.0" y="466.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Approval and</text>
+<text x="1425.0" y="487.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">receipt open</text>
+<rect x="1310" y="620" width="230" height="110" rx="6" fill="#E8F5EC" stroke="#1A7F37" stroke-width="2"/>
+<text x="1425.0" y="660.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Manual review</text>
+<text x="1425.0" y="681.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">403, timeout or</text>
+<text x="1425.0" y="702.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">retry limit reached</text>
+<polyline points="200,310 200,400" fill="none" stroke="#B26A00" stroke-width="2.2" marker-end="url(#amber)" stroke-dasharray="8 5"/>
+<polyline points="340,460 460,460" fill="none" stroke="#6B7280" stroke-width="2.2" marker-end="url(#grey)"/>
+<polyline points="840,460 960,460" fill="none" stroke="#6B7280" stroke-width="2.2" marker-end="url(#grey)"/>
+<text x="900" y="449" font-size="14" fill="#1F2937" font-weight="400" text-anchor="middle">HTTPS</text>
+<polyline points="650,620 650,530" fill="none" stroke="#6B7280" stroke-width="2.2" marker-end="url(#grey)"/>
+<polyline points="1095,530 1095,620" fill="none" stroke="#1A7F37" stroke-width="2.2" marker-end="url(#green)"/>
+<polyline points="1230,460 1310,460" fill="none" stroke="#B26A00" stroke-width="2.2" marker-end="url(#amber)" stroke-dasharray="8 5"/>
+<polyline points="1230,675 1310,675" fill="none" stroke="#1A7F37" stroke-width="2.2" marker-end="url(#green)"/>
+<rect x="460" y="200" width="380" height="110" rx="6" fill="#F3F4F6" stroke="#6B7280" stroke-width="2"/>
+<text x="650.0" y="240.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Sentinel service principal</text>
+<text x="650.0" y="261.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Automation Contributor on the</text>
+<text x="650.0" y="282.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">playbook resource group only</text>
+<polyline points="650,310 650,390" fill="none" stroke="#6B7280" stroke-width="2.2" marker-end="url(#grey)"/>
+<text x="662" y="355" font-size="14" fill="#1F2937" font-weight="400" text-anchor="start">invoke</text>
+<rect x="60" y="830" width="20" height="14" rx="3" fill="#F3F4F6" stroke="#6B7280" stroke-width="2"/>
+<text x="90" y="842" font-size="14" fill="#111827" font-weight="400" text-anchor="start">Deployed, verified, then removed</text>
+<rect x="353.2" y="830" width="20" height="14" rx="3" fill="#E8F5EC" stroke="#1A7F37" stroke-width="2"/>
+<text x="383.2" y="842" font-size="14" fill="#111827" font-weight="400" text-anchor="start">Passed offline tests</text>
+<rect x="555.2" y="830" width="20" height="14" rx="3" fill="#FFF6E0" stroke="#B26A00" stroke-width="2"/>
+<text x="585.2" y="842" font-size="14" fill="#111827" font-weight="400" text-anchor="start">Open live acceptance</text>
+<rect x="40" y="864" width="1520" height="50" rx="6" fill="#EEF2F6" stroke="#C5CDD8"/>
+<text x="800" y="895" font-size="15" fill="#111827" font-weight="400" text-anchor="middle">Evidence: Phase 07 and the Stack 04 deployment record. No live incident was triggered and no SOC notification was sent.</text>
+</svg>

@@ -1,0 +1,5 @@
+Bootstrap plan reviewed at 2026-12-26 11:15:45Z
+Terraform plan succeeded. 2 to add, 0 to change, 0 to destroy.
+azurerm_storage_container.detection_state: tfstate-detection, private, intended existing account verified.
+azurerm_role_assignment.detection_state_writer: Storage Blob Data Contributor. Scope references the new container; live scope verification pending.
+Identifiers omitted. Apply pending owner approval.

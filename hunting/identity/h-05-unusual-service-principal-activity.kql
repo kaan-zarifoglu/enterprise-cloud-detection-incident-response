@@ -1,0 +1,89 @@
+// H-05: bounded service principal activity review. Run from Security Logs.
+// Render the canonical Entra workspace and directory tenant IDs locally.
+// Outputs contain identity references for private investigation. Publish only reviewed aggregates or aliases.
+let BaselineStartUtc = datetime(2026-12-01T00:00:00Z);
+let ReviewStartUtc = datetime(2026-12-23T00:00:00Z);
+let ReviewEndUtc = datetime(2026-12-30T00:00:00Z);
+let DirectoryTenantId = "__DIRECTORY_TENANT_ID__";
+let SourceRows = workspace("__ENTRA_WORKSPACE_ID__").AADServicePrincipalSignInLogs;
+let InputRows = materialize(
+    SourceRows
+    | where TimeGenerated >= BaselineStartUtc - 1d and TimeGenerated < ReviewEndUtc + 1d
+    | where AADTenantId =~ DirectoryTenantId
+    | extend EventUtc = coalesce(CreatedDateTime, TimeGenerated)
+    | where EventUtc >= BaselineStartUtc and EventUtc < ReviewEndUtc
+    | extend Window = iff(EventUtc < ReviewStartUtc, "Baseline", "Review"),
+             EventId = tolower(Id), PrincipalId = tolower(ServicePrincipalId), ClientAppId = tolower(AppId),
+             DestinationAppId = tolower(ResourceIdentity), DestinationTenantId = tolower(ResourceOwnerTenantId),
+             DestinationServicePrincipalId = tolower(ResourceServicePrincipalId),
+             CredentialKind = tolower(ClientCredentialType), StatusValue = tolower(ResultType),
+             StatusLabel = tolower(ResultSignature), FederatedCredentialPresent = isnotempty(FederatedCredentialId)
+    | extend ResourceKey = iff(isnotempty(DestinationAppId) and isnotempty(DestinationTenantId),
+                               strcat(DestinationTenantId, "/", DestinationAppId), "")
+    | extend StatusFromType = case(StatusValue in ("0", "success"), "Success",
+                                   StatusValue == "failure" or StatusValue matches regex @"^[1-9][0-9]*$", "Failure", ""),
+             StatusFromLabel = case(StatusLabel == "success", "Success", StatusLabel in ("failure", "failed"), "Failure", "")
+    | extend Outcome = case(isnotempty(StatusFromType) and isnotempty(StatusFromLabel) and StatusFromType != StatusFromLabel,
+                             "Unknown", coalesce(StatusFromType, StatusFromLabel, "Unknown"))
+    | project EventUtc, Window, TimeGenerated, EventId, PrincipalId, ClientAppId, ResourceKey, DestinationAppId,
+              DestinationTenantId, DestinationServicePrincipalId, ResourceDisplayName, IPAddress,
+              CredentialKind, FederatedCredentialPresent, Outcome, StatusValue, StatusLabel,
+              UsedLogTimeFallback = isnull(CreatedDateTime)
+);
+let IdRecords = materialize(
+    InputRows
+    | where isnotempty(EventId) and isnotempty(PrincipalId)
+    | extend Variant = tostring(pack_array(EventUtc, PrincipalId, ClientAppId, ResourceKey, Outcome, StatusValue, CredentialKind))
+    | summarize RowsForId = count(), Variants = make_set(Variant, 2), arg_max(TimeGenerated, *) by EventId
+);
+let Events = materialize(IdRecords | where array_length(Variants) == 1);
+let Quality = InputRows
+    | summarize RawRows = count(), MissingEventIds = countif(isempty(EventId)),
+                MissingPrincipalIds = countif(isempty(PrincipalId)), MissingAppIds = countif(isempty(ClientAppId)),
+                MissingResourceKeys = countif(isempty(ResourceKey)), MissingResourceSPs = countif(isempty(DestinationServicePrincipalId)),
+                MissingIPs = countif(isempty(IPAddress)), EventTimeFallbacks = countif(UsedLogTimeFallback)
+    | extend Section = "SourceQuality";
+let IdQuality = IdRecords
+    | summarize UniqueIds = count(), RepeatedIds = countif(RowsForId > 1),
+                ExtraRows = sum(RowsForId - 1), ConflictingIds = countif(array_length(Variants) > 1)
+    | extend Section = "Deduplication";
+let WindowTotals = Events
+    | summarize Total = count(), Success = countif(Outcome == "Success"), Failure = countif(Outcome == "Failure"),
+                Unknown = countif(Outcome == "Unknown"), ActiveDates = dcount(startofday(EventUtc)), First = min(EventUtc), Last = max(EventUtc)
+        by Window
+    | extend Section = "Window";
+let PrincipalProfile = materialize(
+    Events
+    | summarize Total = count(), Success = countif(Outcome == "Success"), Failure = countif(Outcome == "Failure"),
+                Unknown = countif(Outcome == "Unknown"), ActiveDates = dcount(startofday(EventUtc)),
+                First = min(EventUtc), Last = max(EventUtc), CredentialKinds = make_set(CredentialKind)
+        by PrincipalId, Window
+    | extend Section = "PrincipalWindow"
+);
+let Readiness = materialize(
+    Events | distinct PrincipalId
+    | join kind=leftouter (PrincipalProfile | where Window == "Baseline" | project PrincipalId, BaselineDays = ActiveDates, BaselineEvents = Total) on PrincipalId
+    | extend BaselineDays = coalesce(BaselineDays, 0), BaselineEvents = coalesce(BaselineEvents, 0)
+    | extend BaselineState = case(BaselineDays == 0, "No prior observations", BaselineDays < 3 or BaselineEvents < 10, "Sparse baseline", "Meets descriptive review threshold"),
+             Section = "Readiness"
+    | project PrincipalId, BaselineDays, BaselineEvents, BaselineState, Section
+);
+let ResourceProfile = Events
+    | where isnotempty(ResourceKey)
+    | summarize Total = count(), Success = countif(Outcome == "Success"), Failure = countif(Outcome == "Failure"),
+                Unknown = countif(Outcome == "Unknown"), First = min(EventUtc), Last = max(EventUtc),
+                ResourceDisplayName = take_any(ResourceDisplayName), DestinationServicePrincipalId = take_any(DestinationServicePrincipalId)
+        by PrincipalId, Window, ResourceKey, DestinationAppId
+    | extend Section = "ResourceWindow";
+let ReviewOnly = ResourceProfile
+    | where Window == "Review" and Success > 0
+    | join kind=leftanti (ResourceProfile | where Window == "Baseline" and Success > 0 | project PrincipalId, ResourceKey) on PrincipalId, ResourceKey
+    | join kind=inner Readiness on PrincipalId
+    | extend Section = "ReviewOnlySuccessResource";
+let PrivateDetails = Events
+    | extend Section = "Event"
+    | project Section, EventUtc, Window, PrincipalId, ClientAppId, ResourceKey, DestinationAppId,
+              DestinationServicePrincipalId, ResourceDisplayName, Outcome, StatusValue, StatusLabel,
+              CredentialKind, FederatedCredentialPresent;
+union Quality, IdQuality, WindowTotals, PrincipalProfile, Readiness, ResourceProfile, ReviewOnly, PrivateDetails
+| order by Section asc, PrincipalId asc, Window asc, EventUtc asc

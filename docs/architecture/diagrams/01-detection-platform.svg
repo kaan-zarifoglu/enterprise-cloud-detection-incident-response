@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="01 | Detection platform and log routing">
+<defs><marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0B6BC7"/></marker><marker id="green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1A7F37"/></marker><marker id="red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C62828"/></marker><marker id="grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6B7280"/></marker><marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#B26A00"/></marker></defs>
+<rect width="1600" height="1000" fill="#fff"/><rect x="40" y="32" width="1520" height="92" rx="6" fill="#0F2747"/>
+<text x="800" y="74" font-size="30" fill="#fff" font-weight="700" text-anchor="middle">01 | Detection platform and log routing</text>
+<text x="800" y="106" font-size="18" fill="#fff" font-weight="400" text-anchor="middle">Lab snapshot, 31 Dec 2026. Each source keeps one canonical route for detection.</text>
+<rect x="40" y="150" width="370" height="720" rx="8" fill="#FAFBFD" stroke="#0B6BC7" stroke-width="1.5"/>
+<text x="56" y="177" font-size="17" fill="#0B6BC7" font-weight="700" text-anchor="start">Log sources</text>
+<rect x="60" y="200" width="330" height="110" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="225.0" y="240.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Microsoft Entra ID</text>
+<text x="225.0" y="261.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Sign-in, audit, service principal and</text>
+<text x="225.0" y="282.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">managed identity logs</text>
+<rect x="60" y="350" width="330" height="110" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="225.0" y="390.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Azure Activity Log</text>
+<text x="225.0" y="411.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Four Landing Zone subscriptions</text>
+<text x="225.0" y="432.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Eight categories</text>
+<rect x="60" y="500" width="330" height="110" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="225.0" y="540.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Security subscription activity</text>
+<text x="225.0" y="561.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Administrative category only</text>
+<text x="225.0" y="582.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Second route added for T-05</text>
+<rect x="60" y="650" width="330" height="150" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="225.0" y="689.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Lab Key Vault</text>
+<text x="225.0" y="710.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">RBAC authorization</text>
+<text x="225.0" y="731.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Public network access disabled</text>
+<text x="225.0" y="752.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Private Endpoint in the Corp spoke</text>
+<text x="225.0" y="773.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">AuditEvent category</text>
+<rect x="560" y="150" width="430" height="720" rx="8" fill="#FAFBFD" stroke="#0B6BC7" stroke-width="1.5"/>
+<text x="576" y="177" font-size="17" fill="#0B6BC7" font-weight="700" text-anchor="start">Log Analytics workspaces</text>
+<rect x="580" y="200" width="390" height="110" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="775.0" y="240.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Entra workspace (&quot;Other&quot;)</text>
+<text x="775.0" y="261.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">SigninLogs, AuditLogs, workload sign-ins</text>
+<text x="775.0" y="282.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Separate subscription, Sentinel onboarded</text>
+<rect x="580" y="350" width="390" height="110" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="775.0" y="390.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Management workspace</text>
+<text x="775.0" y="411.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">AzureActivity and a SigninLogs copy</text>
+<text x="775.0" y="432.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Not onboarded to Sentinel</text>
+<rect x="580" y="500" width="390" height="300" rx="6" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="775.0" y="593.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Security workspace</text>
+<text x="775.0" y="614.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">law-alz-security-weu, 30 days default</text>
+<text x="775.0" y="635.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle"></text>
+<text x="775.0" y="656.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">AzureActivity (Administrative)</text>
+<text x="775.0" y="677.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">AZKVAuditLogs</text>
+<text x="775.0" y="698.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">SentinelHealth and SentinelAudit</text>
+<text x="775.0" y="719.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">StorageBlobLogs, Defender recommendations</text>
+<rect x="1140" y="150" width="420" height="720" rx="8" fill="#FAFBFD" stroke="#0B6BC7" stroke-width="1.5"/>
+<text x="1156" y="177" font-size="17" fill="#0B6BC7" font-weight="700" text-anchor="start">Microsoft Sentinel and SOC</text>
+<rect x="1160" y="500" width="380" height="110" rx="6" fill="#FFF6E0" stroke="#B26A00" stroke-width="2"/>
+<text x="1350.0" y="540.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">T-05 scheduled rule</text>
+<text x="1350.0" y="561.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Runs in the Security workspace</text>
+<text x="1350.0" y="582.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Disabled after three no-match runs</text>
+<rect x="1160" y="690" width="380" height="110" rx="6" fill="#FFF6E0" stroke="#B26A00" stroke-width="2" stroke-dasharray="8 5"/>
+<text x="1350.0" y="730.0" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">Alert and incident</text>
+<text x="1350.0" y="751.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Validated in the offline model</text>
+<text x="1350.0" y="772.0" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Live positive run open</text>
+<rect x="1160" y="200" width="380" height="170" rx="6" fill="#E8F5EC" stroke="#1A7F37" stroke-width="2"/>
+<text x="1350.0" y="259.5" font-size="17" fill="#111827" font-weight="700" text-anchor="middle">SOC Reader pilot</text>
+<text x="1350.0" y="280.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Interactive KQL from Security Logs</text>
+<text x="1350.0" y="301.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Scoped reads in all three workspaces</text>
+<text x="1350.0" y="322.5" font-size="15" fill="#374151" font-weight="400" text-anchor="middle">Allowed and out-of-scope tables tested</text>
+<polyline points="390,240 580,240" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<text x="485" y="231" font-size="14" fill="#1F2937" font-weight="400" text-anchor="middle">5 categories</text>
+<polyline points="390,285 470,285 470,378 580,378" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<text x="478" y="335" font-size="14" fill="#1F2937" font-weight="400" text-anchor="start">SignInLogs</text>
+<polyline points="390,425 580,425" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<text x="480" y="446" font-size="14" fill="#1F2937" font-weight="400" text-anchor="middle">8 categories</text>
+<polyline points="390,555 580,555" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<text x="485" y="546" font-size="14" fill="#1F2937" font-weight="400" text-anchor="middle">Administrative</text>
+<polyline points="390,725 580,725" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<text x="485" y="716" font-size="14" fill="#1F2937" font-weight="400" text-anchor="middle">AuditEvent</text>
+<polyline points="970,585 1160,585" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<text x="1065" y="606" font-size="14" fill="#1F2937" font-weight="400" text-anchor="middle">grant + read</text>
+<polyline points="970,255 1065,255 1065,530 1160,530" fill="none" stroke="#0B6BC7" stroke-width="2.2" marker-end="url(#blue)"/>
+<text x="1075" y="460" font-size="14" fill="#1F2937" font-weight="400" text-anchor="start">sign-in</text>
+<polyline points="1350,610 1350,690" fill="none" stroke="#B26A00" stroke-width="2.2" marker-end="url(#amber)" stroke-dasharray="8 5"/>
+<rect x="60" y="890" width="20" height="14" rx="3" fill="#F3F8FE" stroke="#0B6BC7" stroke-width="2"/>
+<text x="90" y="902" font-size="14" fill="#111827" font-weight="400" text-anchor="start">Deployed route or resource</text>
+<rect x="307.6" y="890" width="20" height="14" rx="3" fill="#E8F5EC" stroke="#1A7F37" stroke-width="2"/>
+<text x="337.6" y="902" font-size="14" fill="#111827" font-weight="400" text-anchor="start">Verified access</text>
+<rect x="471.6" y="890" width="20" height="14" rx="3" fill="#FFF6E0" stroke="#B26A00" stroke-width="2"/>
+<text x="501.6" y="902" font-size="14" fill="#111827" font-weight="400" text-anchor="start">Disabled or open live acceptance</text>
+<rect x="40" y="924" width="1520" height="50" rx="6" fill="#EEF2F6" stroke="#C5CDD8"/>
+<text x="800" y="955" font-size="15" fill="#111827" font-weight="400" text-anchor="middle">Evidence: T-16, T-19, T-20, T-21, Phase 03 and Phase 08. Routing rationale: ADR 0003.</text>
+</svg>
